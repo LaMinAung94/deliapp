@@ -1,0 +1,248 @@
+import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import type {
+  LoginRequest,
+  TokenResponse,
+  UserProfile,
+  Waybill,
+  WaybillCreatePayload,
+  Delivery,
+  DeliveryUpdatePayload,
+  ScanAssignResult,
+  PaginatedResponse,
+  Customer,
+} from '@/shared/types';
+
+// ─── Token Storage ────────────────────────────────────────────────────────────
+
+const KEYS = {
+  ACCESS_TOKEN: 'royal_access_token',
+  REFRESH_TOKEN: 'royal_refresh_token',
+  BASE_URL: 'royal_base_url',
+};
+
+export const tokenStorage = {
+  async saveTokens(accessToken: string, refreshToken: string) {
+    if (Platform.OS === 'web') {
+      localStorage.setItem(KEYS.ACCESS_TOKEN, accessToken);
+      localStorage.setItem(KEYS.REFRESH_TOKEN, refreshToken);
+    } else {
+      await SecureStore.setItemAsync(KEYS.ACCESS_TOKEN, accessToken);
+      await SecureStore.setItemAsync(KEYS.REFRESH_TOKEN, refreshToken);
+    }
+  },
+  async getAccessToken(): Promise<string | null> {
+    if (Platform.OS === 'web') return localStorage.getItem(KEYS.ACCESS_TOKEN);
+    return SecureStore.getItemAsync(KEYS.ACCESS_TOKEN);
+  },
+  async getRefreshToken(): Promise<string | null> {
+    if (Platform.OS === 'web') return localStorage.getItem(KEYS.REFRESH_TOKEN);
+    return SecureStore.getItemAsync(KEYS.REFRESH_TOKEN);
+  },
+  async clearTokens() {
+    if (Platform.OS === 'web') {
+      localStorage.removeItem(KEYS.ACCESS_TOKEN);
+      localStorage.removeItem(KEYS.REFRESH_TOKEN);
+    } else {
+      await SecureStore.deleteItemAsync(KEYS.ACCESS_TOKEN);
+      await SecureStore.deleteItemAsync(KEYS.REFRESH_TOKEN);
+    }
+  },
+  async saveBaseUrl(url: string) {
+    if (Platform.OS === 'web') {
+      localStorage.setItem(KEYS.BASE_URL, url);
+    } else {
+      await SecureStore.setItemAsync(KEYS.BASE_URL, url);
+    }
+  },
+  async getBaseUrl(): Promise<string | null> {
+    if (Platform.OS === 'web') return localStorage.getItem(KEYS.BASE_URL);
+    return SecureStore.getItemAsync(KEYS.BASE_URL);
+  },
+};
+
+// ─── API Client Factory ───────────────────────────────────────────────────────
+
+let _baseUrl = '';
+let _isRefreshing = false;
+let _refreshSubscribers: ((token: string) => void)[] = [];
+
+function onRefreshed(token: string) {
+  _refreshSubscribers.forEach((cb) => cb(token));
+  _refreshSubscribers = [];
+}
+
+function addRefreshSubscriber(cb: (token: string) => void) {
+  _refreshSubscribers.push(cb);
+}
+
+export function createApiClient(baseUrl: string): AxiosInstance {
+  const client = axios.create({
+    baseURL: baseUrl,
+    timeout: 30000,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  client.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+    const token = await tokenStorage.getAccessToken();
+    if (token && config.headers) {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return config;
+  });
+
+  client.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        if (_isRefreshing) {
+          return new Promise((resolve) => {
+            addRefreshSubscriber((token) => {
+              if (originalRequest.headers) {
+                (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+              }
+              resolve(client(originalRequest));
+            });
+          });
+        }
+        originalRequest._retry = true;
+        _isRefreshing = true;
+        try {
+          const refreshToken = await tokenStorage.getRefreshToken();
+          if (!refreshToken) throw new Error('No refresh token');
+          const savedUrl = await tokenStorage.getBaseUrl();
+          const refreshUrl = (savedUrl ?? '').replace(/\/api\/v1\/?$/, '');
+          const res = await axios.post<{ access_token: string; refresh_token: string }>(
+            `${refreshUrl}/auth/refresh`,
+            { refresh_token: refreshToken }
+          );
+          const { access_token, refresh_token } = res.data;
+          await tokenStorage.saveTokens(access_token, refresh_token);
+          onRefreshed(access_token);
+          if (originalRequest.headers) {
+            (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${access_token}`;
+          }
+          return client(originalRequest);
+        } catch {
+          await tokenStorage.clearTokens();
+          throw error;
+        } finally {
+          _isRefreshing = false;
+        }
+      }
+      return Promise.reject(error);
+    }
+  );
+
+  return client;
+}
+
+let _client: AxiosInstance | null = null;
+
+export async function getApiClient(): Promise<AxiosInstance> {
+  if (!_client) {
+    const savedUrl = await tokenStorage.getBaseUrl();
+    _baseUrl = savedUrl ? `${savedUrl}/api/v1` : '';
+    _client = createApiClient(_baseUrl);
+  }
+  return _client;
+}
+
+export function resetApiClient(apiBaseUrl: string) {
+  _baseUrl = apiBaseUrl;
+  _client = createApiClient(apiBaseUrl);
+  return _client;
+}
+
+// ─── Auth API ─────────────────────────────────────────────────────────────────
+
+export async function apiLogin(serverUrl: string, payload: LoginRequest): Promise<TokenResponse> {
+  const cleanUrl = serverUrl.replace(/\/+$/, '');
+  const res = await axios.post<TokenResponse>(`${cleanUrl}/auth/login`, payload);
+  return res.data;
+}
+
+export async function apiGetMe(): Promise<UserProfile> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: UserProfile } | UserProfile>('/auth/me');
+  const d = res.data as { success?: boolean; data?: UserProfile };
+  return d.data ?? (res.data as unknown as UserProfile);
+}
+
+// ─── Waybills API ─────────────────────────────────────────────────────────────
+
+export interface WaybillListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  state?: string;
+  order?: string;
+}
+
+export async function apiListWaybills(params?: WaybillListParams): Promise<PaginatedResponse<Waybill>> {
+  const client = await getApiClient();
+  const res = await client.get<PaginatedResponse<Waybill>>('/waybills', { params });
+  return res.data;
+}
+
+export async function apiGetWaybill(id: number): Promise<Waybill> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: Waybill }>(`/waybills/${id}`);
+  return res.data.data;
+}
+
+export async function apiCreateWaybill(payload: WaybillCreatePayload): Promise<Waybill> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: Waybill }>('/waybills', payload);
+  return res.data.data;
+}
+
+export async function apiUpdateWaybill(id: number, payload: Partial<WaybillCreatePayload>): Promise<Waybill> {
+  const client = await getApiClient();
+  const res = await client.put<{ success: boolean; data: Waybill }>(`/waybills/${id}`, payload);
+  return res.data.data;
+}
+
+export async function apiScanToAssign(waybillName: string): Promise<{ success: boolean; data: ScanAssignResult; message: string }> {
+  const client = await getApiClient();
+  const res = await client.post('/waybill/scan_to_assign', { waybill_name: waybillName });
+  return res.data;
+}
+
+// ─── Deliveries API ───────────────────────────────────────────────────────────
+
+export interface DeliveryListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  state?: string;
+  delivery_man_id?: number;
+}
+
+export async function apiListDeliveries(params?: DeliveryListParams): Promise<PaginatedResponse<Delivery>> {
+  const client = await getApiClient();
+  const res = await client.get<PaginatedResponse<Delivery>>('/deliveries', { params });
+  return res.data;
+}
+
+export async function apiGetDelivery(id: number): Promise<Delivery> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: Delivery }>(`/deliveries/${id}`);
+  return res.data.data;
+}
+
+export async function apiUpdateDelivery(id: number, payload: DeliveryUpdatePayload): Promise<Delivery> {
+  const client = await getApiClient();
+  const res = await client.put<{ success: boolean; data: Delivery }>(`/deliveries/${id}`, payload);
+  return res.data.data;
+}
+
+// ─── Customers API ────────────────────────────────────────────────────────────
+
+export async function apiListCustomers(params?: { page?: number; limit?: number; search?: string }): Promise<PaginatedResponse<Customer>> {
+  const client = await getApiClient();
+  const res = await client.get<PaginatedResponse<Customer>>('/customers', { params });
+  return res.data;
+}

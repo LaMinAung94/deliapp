@@ -1,0 +1,185 @@
+import React, { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  Platform,
+} from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useFocusEffect } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { ScreenContainer } from '@/components/screen-container';
+import { apiScanToAssign } from '@/lib/api-client';
+import { useColors } from '@/hooks/use-colors';
+import type { ScanAssignResult } from '@/shared/types';
+
+export default function ScannerScreen() {
+  const colors = useColors();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanned, setScanned] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [lastResult, setLastResult] = useState<ScanAssignResult | null>(null);
+  const [isCameraActive, setIsCameraActive] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setIsCameraActive(true);
+      return () => {
+        setIsCameraActive(false);
+        setScanned(false);
+      };
+    }, [])
+  );
+
+  const handleBarcodeScanned = async ({ data }: { type: string; data: string }) => {
+    if (scanned || isProcessing) return;
+    setScanned(true);
+    setIsProcessing(true);
+
+    if (Platform.OS !== 'web') {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+
+    try {
+      const res = await apiScanToAssign(data.trim());
+      if (res.success) {
+        setLastResult(res.data);
+        Alert.alert(
+          'Delivery Assigned!',
+          `Waybill: ${res.data.waybill_no}\nDelivery: ${res.data.delivery_no}\nStatus: ${res.data.state}`,
+          [{ text: 'Scan Another', onPress: () => { setScanned(false); setLastResult(null); } }]
+        );
+      } else {
+        Alert.alert('Scan Failed', 'Could not assign delivery.', [
+          { text: 'Retry', onPress: () => setScanned(false) },
+        ]);
+      }
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { error?: string } }; message?: string };
+      const msg = axiosErr?.response?.data?.error || axiosErr?.message || 'Failed to process QR code.';
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      }
+      Alert.alert('Error', msg, [{ text: 'Retry', onPress: () => setScanned(false) }]);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (!permission) {
+    return (
+      <ScreenContainer>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <ScreenContainer>
+        <View style={styles.center}>
+          <Text style={[styles.permissionTitle, { color: colors.foreground }]}>Camera Access Required</Text>
+          <Text style={[styles.permissionText, { color: colors.muted }]}>
+            Camera permission is needed to scan QR codes on waybills.
+          </Text>
+          <TouchableOpacity
+            style={[styles.permissionButton, { backgroundColor: colors.primary }]}
+            onPress={requestPermission}
+          >
+            <Text style={styles.permissionButtonText}>Grant Permission</Text>
+          </TouchableOpacity>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {isCameraActive && (
+        <CameraView
+          style={StyleSheet.absoluteFillObject}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'ean13', 'ean8'] }}
+          onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
+        />
+      )}
+
+      <View style={styles.overlay}>
+        <View style={[styles.topBar, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+          <Text style={styles.topBarTitle}>QR Scanner</Text>
+          <Text style={styles.topBarSub}>Scan waybill QR code to assign delivery</Text>
+        </View>
+
+        <View style={styles.scanArea}>
+          <View style={styles.scanFrame}>
+            <View style={[styles.corner, styles.cornerTL]} />
+            <View style={[styles.corner, styles.cornerTR]} />
+            <View style={[styles.corner, styles.cornerBL]} />
+            <View style={[styles.corner, styles.cornerBR]} />
+          </View>
+          <Text style={styles.scanHint}>
+            {isProcessing ? 'Processing...' : scanned ? 'Scanned!' : 'Align QR code within the frame'}
+          </Text>
+        </View>
+
+        <View style={[styles.bottomBar, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+          {isProcessing && <ActivityIndicator size="large" color="#fff" style={styles.processingIndicator} />}
+
+          {lastResult && (
+            <View style={styles.resultCard}>
+              <Text style={styles.resultTitle}>Last Scan Result</Text>
+              <Text style={styles.resultText}>Waybill: {lastResult.waybill_no}</Text>
+              <Text style={styles.resultText}>Delivery: {lastResult.delivery_no}</Text>
+              <Text style={styles.resultText}>Status: {lastResult.state}</Text>
+            </View>
+          )}
+
+          {scanned && !isProcessing && (
+            <TouchableOpacity
+              style={styles.rescanButton}
+              onPress={() => { setScanned(false); setLastResult(null); }}
+            >
+              <Text style={styles.rescanText}>Scan Again</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const CORNER_SIZE = 24;
+const CORNER_THICKNESS = 3;
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#000' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  overlay: { flex: 1 },
+  topBar: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20, alignItems: 'center' },
+  topBarTitle: { fontSize: 20, fontWeight: '700', color: '#fff' },
+  topBarSub: { fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 4, textAlign: 'center' },
+  scanArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  scanFrame: { width: 240, height: 240, position: 'relative' },
+  corner: { position: 'absolute', width: CORNER_SIZE, height: CORNER_SIZE, borderColor: '#fff' },
+  cornerTL: { top: 0, left: 0, borderTopWidth: CORNER_THICKNESS, borderLeftWidth: CORNER_THICKNESS },
+  cornerTR: { top: 0, right: 0, borderTopWidth: CORNER_THICKNESS, borderRightWidth: CORNER_THICKNESS },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: CORNER_THICKNESS, borderLeftWidth: CORNER_THICKNESS },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: CORNER_THICKNESS, borderRightWidth: CORNER_THICKNESS },
+  scanHint: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 20, textAlign: 'center' },
+  bottomBar: { paddingTop: 20, paddingBottom: 60, paddingHorizontal: 20, alignItems: 'center', gap: 16 },
+  processingIndicator: { marginVertical: 8 },
+  resultCard: { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 12, padding: 16, width: '100%', gap: 4 },
+  resultTitle: { color: '#fff', fontWeight: '700', fontSize: 15, marginBottom: 4 },
+  resultText: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
+  rescanButton: { backgroundColor: '#1A56DB', paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 },
+  rescanText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  permissionTitle: { fontSize: 20, fontWeight: '700', textAlign: 'center', marginBottom: 12 },
+  permissionText: { fontSize: 15, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
+  permissionButton: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12 },
+  permissionButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+});

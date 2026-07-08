@@ -1,0 +1,154 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { ScreenContainer } from '@/components/screen-container';
+import { StateBadge } from '@/components/ui/state-badge';
+import { apiGetWaybill } from '@/lib/api-client';
+import { useColors } from '@/hooks/use-colors';
+
+interface DetailRowProps {
+  label: string;
+  value?: string | number | null;
+  colors: ReturnType<typeof useColors>;
+  last?: boolean;
+  valueColor?: string;
+}
+
+function DetailRow({ label, value, colors, last, valueColor }: DetailRowProps) {
+  return (
+    <View style={[styles.detailRow, !last && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
+      <Text style={[styles.detailLabel, { color: colors.muted }]}>{label}</Text>
+      <Text style={[styles.detailValue, { color: valueColor ?? colors.foreground }]} numberOfLines={2}>
+        {value != null && value !== '' ? String(value) : '—'}
+      </Text>
+    </View>
+  );
+}
+
+export default function WaybillDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const colors = useColors();
+
+  const { data: waybill, isLoading, error } = useQuery({
+    queryKey: ['waybill', id],
+    queryFn: () => apiGetWaybill(Number(id)),
+    enabled: !!id,
+  });
+
+  if (isLoading) {
+    return (
+      <ScreenContainer>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  if (error || !waybill) {
+    return (
+      <ScreenContainer>
+        <View style={styles.center}>
+          <Text style={[styles.errorText, { color: colors.error }]}>Failed to load waybill</Text>
+          <TouchableOpacity onPress={() => router.back()} style={[styles.backButton, { borderColor: colors.border }]}>
+            <Text style={{ color: colors.primary }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  return (
+    <ScreenContainer>
+      <View style={[styles.navBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Text style={[styles.backBtnText, { color: colors.primary }]}>← Back</Text>
+        </TouchableOpacity>
+        <Text style={[styles.navTitle, { color: colors.foreground }]}>{waybill.name}</Text>
+        <View style={styles.navRight} />
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <View style={[styles.statusHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.waybillNo, { color: colors.primary }]}>{waybill.name}</Text>
+          <StateBadge state={waybill.state} />
+          {waybill.waybill_date && (
+            <Text style={[styles.dateText, { color: colors.muted }]}>Date: {waybill.waybill_date}</Text>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>ROUTE</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <DetailRow label="From City" value={waybill.sender_city_id?.name} colors={colors} />
+            <DetailRow label="To City" value={waybill.receiver_city_id?.name} colors={colors} last />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>PARTIES</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <DetailRow label="Sender" value={waybill.sender_id?.name} colors={colors} />
+            <DetailRow label="Receiver" value={waybill.receiver_id?.name} colors={colors} last />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>SHIPMENT DETAILS</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <DetailRow label="Weight" value={waybill.weight != null ? `${waybill.weight} kg` : null} colors={colors} />
+            <DetailRow label="Service Type" value={waybill.service_type_id?.name} colors={colors} />
+            <DetailRow label="Priority" value={waybill.priority} colors={colors} />
+            <DetailRow label="Operating Unit" value={waybill.operating_unit_id?.name} colors={colors} last />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>FINANCIALS</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <DetailRow label="Payment By" value={waybill.payment_by_id?.name} colors={colors} />
+            <DetailRow label="Payment Type" value={waybill.payment_type_id?.name} colors={colors} />
+            <DetailRow label="Service Charges" value={waybill.service_charges?.toLocaleString()} colors={colors} />
+            <DetailRow
+              label="COD Amount"
+              value={waybill.cod?.toLocaleString()}
+              colors={colors}
+              valueColor={waybill.cod ? '#F97316' : undefined}
+            />
+            <DetailRow label="Net Service Charges" value={waybill.net_service_charges?.toLocaleString()} colors={colors} last />
+          </View>
+        </View>
+      </ScrollView>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  errorText: { fontSize: 16, marginBottom: 16 },
+  backButton: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8, borderWidth: 1 },
+  navBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
+  backBtn: { paddingRight: 12 },
+  backBtnText: { fontSize: 15, fontWeight: '600' },
+  navTitle: { flex: 1, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  navRight: { width: 60 },
+  scrollContent: { paddingBottom: 40 },
+  statusHeader: { margin: 16, borderRadius: 12, borderWidth: 1, padding: 16, alignItems: 'flex-start', gap: 8 },
+  waybillNo: { fontSize: 20, fontWeight: '800' },
+  dateText: { fontSize: 13 },
+  section: { paddingHorizontal: 16, marginBottom: 16 },
+  sectionTitle: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, marginBottom: 8 },
+  card: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
+  detailLabel: { fontSize: 14, flex: 1 },
+  detailValue: { fontSize: 14, fontWeight: '500', flex: 1.5, textAlign: 'right' },
+});
