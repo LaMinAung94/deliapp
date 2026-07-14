@@ -40,30 +40,65 @@ export default function ScannerScreen() {
     setIsProcessing(true);
 
     if (Platform.OS !== 'web') {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
 
     try {
-      const res = await apiScanToAssign(data.trim());
-      if (res.success) {
-        setLastResult(res.data);
-        Alert.alert(
-          'Delivery Assigned!',
-          `Waybill: ${res.data.waybill_no}\nDelivery: ${res.data.delivery_no}\nStatus: ${res.data.state}`,
-          [{ text: 'Scan Another', onPress: () => { setScanned(false); setLastResult(null); } }]
-        );
-      } else {
-        Alert.alert('Scan Failed', 'Could not assign delivery.', [
-          { text: 'Retry', onPress: () => setScanned(false) },
-        ]);
+      // 💡 QR စာသားထဲက 'Ref: ' ကို ဖယ်ထုတ်ပြီး ညှိယူခြင်း
+      let cleanedWaybillName = data.trim();
+      if (cleanedWaybillName.startsWith('Ref:')) {
+        cleanedWaybillName = cleanedWaybillName.replace('Ref:', '').trim();
       }
+
+      // ⚠️ data.trim() အစား သန့်စင်ပြီးသား cleanedWaybillName ကို ပို့ပေးရပါမယ်
+      const res = await apiScanToAssign(cleanedWaybillName);
+      
+      let successMsg = 'Deli Job Assign လုပ်ငန်း အောင်မြင်ပါသည်။';
+      if (res && res.message) {
+        successMsg = typeof res.message === 'object'
+          ? (res.message as any).message || JSON.stringify(res.message)
+          : res.message;
+      }
+
+      if (Platform.OS !== 'web') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+
+      setLastResult(res.data);
+      
+      Alert.alert(
+        'Delivery Assigned!',
+        `${successMsg}\n\nWaybill: ${res.data.waybill_no}\nDelivery: ${res.data.delivery_no}\nStatus: ${res.data.state}`,
+        [{ text: 'Scan Another', onPress: () => { setScanned(false); setLastResult(null); } }]
+      );
+
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { error?: string } }; message?: string };
-      const msg = axiosErr?.response?.data?.error || axiosErr?.message || 'Failed to process QR code.';
       if (Platform.OS !== 'web') {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       }
-      Alert.alert('Error', msg, [{ text: 'Retry', onPress: () => setScanned(false) }]);
+
+      const axiosErr = err as { response?: { data?: { error?: any; message?: any } }; message?: string };
+      const errorData = axiosErr?.response?.data;
+      let msg = 'Failed to process QR code.';
+
+      if (errorData) {
+        if (typeof errorData === 'object') {
+          const rawMsg = errorData.message || errorData.error;
+          msg = typeof rawMsg === 'object' && rawMsg !== null
+            ? (rawMsg as any).message || JSON.stringify(rawMsg)
+            : rawMsg || msg;
+        } else if (typeof errorData === 'string') {
+          msg = errorData;
+        }
+      } else if (axiosErr.message) {
+        msg = axiosErr.message;
+      }
+
+      Alert.alert(
+        'Scan Failed', 
+        String(msg), 
+        [{ text: 'Retry', onPress: () => setScanned(false) }]
+      );
     } finally {
       setIsProcessing(false);
     }

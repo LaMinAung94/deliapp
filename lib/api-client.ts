@@ -160,8 +160,21 @@ export function resetApiClient(apiBaseUrl: string) {
 
 export async function apiLogin(serverUrl: string, payload: LoginRequest): Promise<TokenResponse> {
   const cleanUrl = serverUrl.replace(/\/+$/, '');
-  const res = await axios.post<TokenResponse>(`${cleanUrl}/auth/login`, payload);
-  return res.data;
+  const rootUrl = cleanUrl.endsWith('/api/v1') ? cleanUrl.slice(0, -7) : cleanUrl;
+  
+  await tokenStorage.saveBaseUrl(rootUrl);
+  
+  const res = await axios.post<{ success: boolean; data: TokenResponse }>(
+    `${rootUrl}/api/v1/auth/login`, 
+    payload, 
+    { headers: { 'Content-Type': 'application/json' } }
+  );
+  
+  resetApiClient(rootUrl);
+
+  // 💡 404 ပြင်တုန်းက res.data လို့ပဲ ပြန်ခဲ့ရင် Odoo Response ရဲ့ wrapper object ကြီး ဖြစ်နေပါလိမ့်မယ်။
+  // Swagger ပုံအရ အစစ်အမှန် token တွေက res.data.data ထဲမှာ ရှိနေတာမို့ အောက်ပါအတိုင်း ပြင်ပေးပါ -
+  return res.data.data; 
 }
 
 export async function apiGetMe(): Promise<UserProfile> {
