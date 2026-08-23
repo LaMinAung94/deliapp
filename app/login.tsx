@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { useAuthContext } from '@/lib/auth-context';
 import { useColors } from '@/hooks/use-colors';
+import { AokBrand } from '@/components/ui/aok-brand';
 
 export default function LoginScreen() {
   const { login } = useAuthContext();
@@ -63,11 +64,9 @@ export default function LoginScreen() {
       >
         {/* Logo / Header */}
         <View style={styles.header}>
-          <View style={[styles.logoCircle, { backgroundColor: colors.primary }]}>
-            <Text style={styles.logoText}>R</Text>
-          </View>
-          <Text style={[styles.appName, { color: colors.foreground }]}>Royal Delivery</Text>
-          <Text style={[styles.tagline, { color: colors.muted }]}>Delivery Management System</Text>
+          <AokBrand width={260} />
+          <Text style={[styles.appName, { color: colors.foreground }]}>AOK Express Delivery</Text>
+          <Text style={[styles.tagline, { color: colors.muted }]}>Fast, reliable delivery management</Text>
         </View>
 
         {/* Form Card */}
@@ -141,7 +140,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.footer, { color: colors.muted }]}>Royal Delivery v1.0.0</Text>
+        <Text style={[styles.footer, { color: colors.muted }]}>AOK Express Delivery v1.0.0</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
