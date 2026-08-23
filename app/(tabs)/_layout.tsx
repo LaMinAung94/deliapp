@@ -6,10 +6,12 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useQuery } from '@tanstack/react-query';
 import { apiListNotifications } from '@/lib/api-client';
+import { useAuthContext } from '@/lib/auth-context';
 
 export default function TabLayout() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { user } = useAuthContext();
   const { data: unreadNotifications = [] } = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: () => apiListNotifications(true),
@@ -61,6 +63,7 @@ export default function TabLayout() {
         name="pickup"
         options={{
           title: "Pickup",
+          href: user?.is_customer ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="plus.circle.fill" color={color} />,
         }}
       />
@@ -70,6 +73,14 @@ export default function TabLayout() {
           title: "Alerts",
           tabBarBadge: unreadNotifications.length || undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="bell.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="wallet"
+        options={{
+          title: "Wallet",
+          href: user?.is_customer ? undefined : null,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} />,
         }}
       />
       <Tabs.Screen

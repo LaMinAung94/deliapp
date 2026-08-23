@@ -16,6 +16,12 @@ import type {
   PickupRequestCreatePayload,
   NotificationItem,
   DeliveryMessage,
+  CustomerDashboard,
+  ProviderSummary,
+  WalletAccount,
+  WalletTransaction,
+  MmQrConfig,
+  WalletTopup,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -233,15 +239,57 @@ export interface LookupItem {
   name: string;
 }
 
-export async function apiListCities(): Promise<LookupItem[]> {
+export async function apiListProviders(): Promise<ProviderSummary[]> {
   const client = await getApiClient();
-  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/cities');
+  const res = await client.get<{ success: boolean; data: ProviderSummary[] }>('/config/providers');
   return res.data.data;
 }
 
-export async function apiListServiceTypes(): Promise<LookupItem[]> {
+export async function apiListCities(companyId?: number): Promise<LookupItem[]> {
   const client = await getApiClient();
-  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/service-types');
+  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/cities', { params: companyId ? { company_id: companyId } : undefined });
+  return res.data.data;
+}
+
+export async function apiListServiceTypes(companyId?: number): Promise<LookupItem[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/service-types', { params: companyId ? { company_id: companyId } : undefined });
+  return res.data.data;
+}
+
+export async function apiGetCustomerDashboard(): Promise<CustomerDashboard> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: CustomerDashboard }>('/customer/dashboard');
+  return res.data.data;
+}
+
+export async function apiGetWallet(companyId: number): Promise<WalletAccount> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: WalletAccount }>('/wallet', { params: { company_id: companyId } });
+  return res.data.data;
+}
+
+export async function apiListWalletTransactions(companyId: number): Promise<WalletTransaction[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: WalletTransaction[] }>('/wallet/transactions', { params: { company_id: companyId } });
+  return res.data.data;
+}
+
+export async function apiGetMmQr(companyId: number): Promise<MmQrConfig> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: MmQrConfig }>('/wallet/mm-qr', { params: { company_id: companyId } });
+  return res.data.data;
+}
+
+export async function apiListWalletTopups(): Promise<WalletTopup[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: WalletTopup[] }>('/wallet/topups');
+  return res.data.data;
+}
+
+export async function apiCreateWalletTopup(payload: { company_id: number; amount: number; transfer_reference: string; receipt_base64: string; receipt_filename?: string; note?: string }): Promise<WalletTopup> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: WalletTopup }>('/wallet/topups', payload);
   return res.data.data;
 }
 

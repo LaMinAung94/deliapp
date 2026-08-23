@@ -14,6 +14,7 @@ import { ScreenContainer } from '@/components/screen-container';
 import { StatCard } from '@/components/ui/stat-card';
 import { WaybillCard } from '@/components/ui/waybill-card';
 import { DeliveryCard } from '@/components/ui/delivery-card';
+import { CustomerDashboard } from '@/components/customer-dashboard';
 import { useAuthContext } from '@/lib/auth-context';
 import { apiListWaybills, apiListDeliveries } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
@@ -23,6 +24,8 @@ export default function HomeScreen() {
   const { user } = useAuthContext();
   const colors = useColors();
   const router = useRouter();
+
+  if (user?.is_customer) return <CustomerDashboard />;
 
   const {
     data: waybillsData,

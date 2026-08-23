@@ -19,6 +19,11 @@ export interface UserProfile {
   company_id?: number;
   company_name?: string;
   company_ids?: number[];
+  companies?: Array<{ id: number; name: string }>;
+  is_operator?: boolean;
+  is_courier?: boolean;
+  is_customer?: boolean;
+  groups?: string[];
   phone?: string;
   role?: string;
   avatar?: string;
@@ -60,6 +65,9 @@ export interface Waybill {
   id: number;
   name: string;
   company_id?: M2ORef;
+  pickup_request_id?: M2ORef;
+  deliveries?: Array<{ id: number; name: string; state: DeliveryState; delivery_man_id?: M2ORef; assigned_time?: string; completed_time?: string }>;
+  tracking?: Array<{ state?: string; message?: string; tracking_time?: string }>;
   sender_id?: M2ORef;
   receiver_id?: M2ORef;
   sender_city_id?: M2ORef;
@@ -178,22 +186,116 @@ export interface PickupRequest {
   state: PickupRequestState;
   pickup_user_id?: M2ORef;
   waybill_id?: M2ORef;
+  waybills?: M2ORef[];
+  waybill_count?: number;
+  planned_waybill_count?: number;
+  pickup_charge?: number;
+  wallet_balance?: number;
+  lines?: PickupRequestLine[];
   assigned_time?: string;
   picked_up_time?: string;
 }
 
+export interface PickupRequestLine {
+  id?: number;
+  receiver_id?: M2ORef;
+  receiver_name: string;
+  receiver_phone: string;
+  receiver_address: string;
+  receiver_city_id?: M2ORef;
+  weight: number;
+  service_type_id?: M2ORef;
+  package_description: string;
+  waybill_id?: M2ORef;
+}
+
+export interface ProviderSummary {
+  id: number;
+  name: string;
+  provider_code?: string;
+  currency?: string;
+  wallet_balance: number;
+  pickup_charge: number;
+  free_waybill_threshold: number;
+  waybill_count: number;
+}
+
+export interface WalletAccount {
+  id: number;
+  company_id: M2ORef;
+  customer_id?: M2ORef;
+  currency?: string;
+  balance: number;
+}
+
+export interface WalletTransaction {
+  id: number;
+  transaction_type: 'credit' | 'debit' | 'adjustment';
+  amount: number;
+  balance_after: number;
+  reference: string;
+  created_at?: string;
+  waybill_id?: M2ORef;
+  pickup_request_id?: M2ORef;
+  topup_id?: M2ORef;
+}
+
+export interface MmQrConfig {
+  company_id: number;
+  name: string;
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  qr_image: string;
+  qr_filename?: string;
+  instructions?: string;
+}
+
+export interface WalletTopup {
+  id: number;
+  name: string;
+  company_id: M2ORef;
+  customer_id?: M2ORef;
+  amount: number;
+  currency?: string;
+  transfer_reference: string;
+  receipt_filename?: string;
+  note?: string;
+  state: 'pending' | 'approved' | 'rejected';
+  submitted_at?: string;
+  approved_at?: string;
+  rejected_reason?: string;
+}
+
+export interface CustomerDashboard {
+  customer_id: number;
+  providers: ProviderSummary[];
+}
+
 export interface PickupRequestCreatePayload {
+  company_id?: number;
   pickup_address: string;
   pickup_city_id: number;
   contact_name: string;
   contact_phone: string;
-  package_description: string;
-  weight: number;
-  receiver_name: string;
-  receiver_phone: string;
-  receiver_address: string;
-  receiver_city_id: number;
+  package_description?: string;
+  weight?: number;
+  receiver_name?: string;
+  receiver_phone?: string;
+  receiver_address?: string;
+  receiver_city_id?: number;
   service_type_id?: number;
+  planned_waybill_count?: number;
+  items?: Array<{
+    receiver_name: string;
+    receiver_phone: string;
+    receiver_address: string;
+    receiver_city_id: number;
+    weight: number;
+    service_type_id?: number;
+    package_description: string;
+    notes?: string;
+  }>;
   requested_date?: string;
   notes?: string;
 }
@@ -202,7 +304,7 @@ export interface NotificationItem {
   id: number;
   title: string;
   message: string;
-  notification_type: 'delivery_completed' | 'pickup' | 'message' | 'system';
+  notification_type: 'delivery_completed' | 'pickup' | 'pickup_status' | 'wallet_topup' | 'message' | 'system';
   delivery_id?: M2ORef;
   pickup_request_id?: M2ORef;
   is_read: boolean;

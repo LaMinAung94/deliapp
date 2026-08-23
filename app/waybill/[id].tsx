@@ -81,6 +81,8 @@ export default function WaybillDetailScreen() {
         <View style={[styles.statusHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.waybillNo, { color: colors.primary }]}>{waybill.name}</Text>
           <StateBadge state={waybill.state} />
+          {waybill.company_id && <Text style={[styles.dateText, { color: colors.muted }]}>Logistics: {waybill.company_id.name}</Text>}
+          {waybill.pickup_request_id && <Text style={[styles.dateText, { color: colors.muted }]}>Pickup: {waybill.pickup_request_id.name}</Text>}
           {waybill.waybill_date && (
             <Text style={[styles.dateText, { color: colors.muted }]}>Date: {waybill.waybill_date}</Text>
           )}
@@ -111,6 +113,10 @@ export default function WaybillDetailScreen() {
             <DetailRow label="Operating Unit" value={waybill.operating_unit_id?.name} colors={colors} last />
           </View>
         </View>
+
+        {waybill.deliveries && waybill.deliveries.length > 0 && <View style={styles.section}><Text style={[styles.sectionTitle, { color: colors.muted }]}>DELIVERY PROGRESS</Text><View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>{waybill.deliveries.map((delivery) => <DetailRow key={delivery.id} label={delivery.name} value={delivery.state} colors={colors} last={false} valueColor={delivery.state === 'completed' ? '#16A34A' : colors.primary} />)}</View></View>}
+
+        {waybill.tracking && waybill.tracking.length > 0 && <View style={styles.section}><Text style={[styles.sectionTitle, { color: colors.muted }]}>TRACKING TIMELINE</Text><View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>{waybill.tracking.map((event, index) => <View key={`${event.tracking_time}-${index}`} style={[styles.timelineRow, { borderBottomColor: colors.border }]}><Text style={[styles.timelineState, { color: colors.primary }]}>{event.state}</Text><Text style={[styles.timelineMessage, { color: colors.foreground }]}>{event.message}</Text><Text style={[styles.dateText, { color: colors.muted }]}>{event.tracking_time}</Text></View>)}</View></View>}
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.muted }]}>FINANCIALS</Text>
@@ -151,4 +157,7 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
   detailLabel: { fontSize: 14, flex: 1 },
   detailValue: { fontSize: 14, fontWeight: '500', flex: 1.5, textAlign: 'right' },
+  timelineRow: { padding: 13, borderBottomWidth: 1, gap: 3 },
+  timelineState: { fontSize: 13, fontWeight: '700', textTransform: 'capitalize' },
+  timelineMessage: { fontSize: 13 },
 });

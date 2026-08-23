@@ -1,14 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, ActivityIndicator, StyleSheet, Alert, ScrollView, RefreshControl } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
-import { apiCreatePickupRequest, apiListCities, apiListPickupRequests, apiListServiceTypes } from '@/lib/api-client';
+import { apiCreatePickupRequest, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
-import type { PickupRequest } from '@/shared/types';
+import type { PickupRequest, ProviderSummary } from '@/shared/types';
 
-type FieldProps = { label: string; value: string; onChangeText: (value: string) => void; placeholder: string; keyboardType?: 'default' | 'phone-pad' | 'numeric' };
+type Item = { receiver_name: string; receiver_phone: string; receiver_address: string; receiver_city_id?: number; weight: string; service_type_id?: number; package_description: string };
+const newItem = (): Item => ({ receiver_name: '', receiver_phone: '', receiver_address: '', weight: '1', package_description: '' });
 
-function Field({ label, value, onChangeText, placeholder, keyboardType = 'default' }: FieldProps) {
+function Field({ label, value, onChangeText, placeholder, keyboardType = 'default' }: { label: string; value: string; onChangeText: (value: string) => void; placeholder: string; keyboardType?: 'default' | 'phone-pad' | 'numeric' }) {
   const colors = useColors();
   return <View style={styles.field}><Text style={[styles.label, { color: colors.muted }]}>{label}</Text><TextInput style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} keyboardType={keyboardType} /></View>;
 }
@@ -16,70 +18,34 @@ function Field({ label, value, onChangeText, placeholder, keyboardType = 'defaul
 export default function PickupScreen() {
   const colors = useColors();
   const queryClient = useQueryClient();
+  const { companyId } = useLocalSearchParams<{ companyId?: string }>();
+  const providers = useQuery({ queryKey: ['providers'], queryFn: apiListProviders });
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [packageDescription, setPackageDescription] = useState('');
-  const [weight, setWeight] = useState('');
-  const [receiverName, setReceiverName] = useState('');
-  const [receiverPhone, setReceiverPhone] = useState('');
-  const [receiverAddress, setReceiverAddress] = useState('');
   const [pickupCityId, setPickupCityId] = useState<number>();
-  const [receiverCityId, setReceiverCityId] = useState<number>();
-  const [serviceTypeId, setServiceTypeId] = useState<number>();
-
-  const cities = useQuery({ queryKey: ['config', 'cities'], queryFn: apiListCities });
-  const serviceTypes = useQuery({ queryKey: ['config', 'service-types'], queryFn: apiListServiceTypes });
+  const [items, setItems] = useState<Item[]>([newItem()]);
+  const selectedProvider: ProviderSummary | undefined = providers.data?.find((provider) => provider.id === selectedCompanyId);
+  useEffect(() => { if (!selectedCompanyId && companyId) setSelectedCompanyId(Number(companyId)); else if (!selectedCompanyId && providers.data?.[0]) setSelectedCompanyId(providers.data[0].id); }, [companyId, providers.data, selectedCompanyId]);
+  const cities = useQuery({ queryKey: ['config', 'cities', selectedCompanyId], queryFn: () => apiListCities(selectedCompanyId), enabled: !!selectedCompanyId });
+  const serviceTypes = useQuery({ queryKey: ['config', 'service-types', selectedCompanyId], queryFn: () => apiListServiceTypes(selectedCompanyId), enabled: !!selectedCompanyId });
   const requests = useQuery({ queryKey: ['pickup-requests'], queryFn: () => apiListPickupRequests({ limit: 20 }) });
+  const updateItem = (index: number, patch: Partial<Item>) => setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
   const createMutation = useMutation({
     mutationFn: apiCreatePickupRequest,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pickup-requests'] });
-      setPickupAddress(''); setContactName(''); setContactPhone(''); setPackageDescription(''); setWeight(''); setReceiverName(''); setReceiverPhone(''); setReceiverAddress('');
-      Alert.alert('Pickup requested', 'The pickup request has been sent to the operator.');
-    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['pickup-requests'] }); setPickupAddress(''); setContactName(''); setContactPhone(''); setPickupCityId(undefined); setItems([newItem()]); Alert.alert('Pickup requested', 'The pickup request was sent to the selected logistics company.'); },
     onError: (error: any) => Alert.alert('Request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to create pickup request.'),
   });
-
   const submit = () => {
-    if (!pickupCityId || !receiverCityId) return Alert.alert('City required', 'Please select both pickup and receiver cities.');
-    if (!pickupAddress || !contactName || !contactPhone || !packageDescription || !weight || !receiverName || !receiverPhone || !receiverAddress) return Alert.alert('Missing information', 'Please complete all required pickup and receiver fields.');
-    createMutation.mutate({ pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, package_description: packageDescription, weight: Number(weight), receiver_name: receiverName, receiver_phone: receiverPhone, receiver_address: receiverAddress, receiver_city_id: receiverCityId, service_type_id: serviceTypeId });
+    if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select a logistics company, pickup city, and complete the pickup contact fields.');
+    if (items.some((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0)) return Alert.alert('Missing waybill information', 'Complete every waybill item before submitting.');
+    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: items.length, package_description: items[0].package_description, weight: Number(items[0].weight), receiver_name: items[0].receiver_name, receiver_phone: items[0].receiver_phone, receiver_address: items[0].receiver_address, receiver_city_id: items[0].receiver_city_id, items: items.map((item) => ({ ...item, weight: Number(item.weight), receiver_city_id: item.receiver_city_id! })) });
   };
-
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
-  const pickupItems = cities.data ?? [];
-  const serviceItems = serviceTypes.data ?? [];
-  const renderRequest = ({ item }: { item: PickupRequest }) => <View style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}><View style={styles.row}><Text style={[styles.requestTitle, { color: colors.foreground }]}>{item.name}</Text><Text style={[styles.state, { color: colors.primary }]}>{item.state}</Text></View><Text style={[styles.requestText, { color: colors.muted }]}>Pickup: {item.pickup_city_id?.name ?? '—'} · {item.pickup_address}</Text><Text style={[styles.requestText, { color: colors.muted }]}>Receiver: {item.receiver_name} · {item.receiver_city_id?.name ?? '—'}</Text>{item.waybill_id && <Text style={[styles.requestText, { color: colors.primary }]}>Waybill: {item.waybill_id.name}</Text>}</View>;
-
-  return <ScreenContainer><FlatList
-    data={requests.data?.data ?? []}
-    keyExtractor={(item) => String(item.id)}
-    renderItem={renderRequest}
-    contentContainerStyle={styles.list}
-    refreshControl={<RefreshControl refreshing={requests.isFetching} onRefresh={refresh} tintColor={colors.primary} />}
-    ListHeaderComponent={<View><Text style={[styles.headerTitle, { color: colors.foreground }]}>Request a Pickup</Text><Text style={[styles.subtitle, { color: colors.muted }]}>A courier will collect your package and the operator will create the waybill.</Text><View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}><Field label="Pickup Address *" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should we collect?" /><Field label="Contact Name *" value={contactName} onChangeText={setContactName} placeholder="Pickup contact" /><Field label="Contact Phone *" value={contactPhone} onChangeText={setContactPhone} placeholder="09..." keyboardType="phone-pad" /><Text style={[styles.label, { color: colors.muted }]}>Pickup City *</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{pickupItems.map((city) => <TouchableOpacity key={city.id} style={[styles.chip, { borderColor: pickupCityId === city.id ? colors.primary : colors.border }, pickupCityId === city.id && { backgroundColor: colors.primary }]} onPress={() => setPickupCityId(city.id)}><Text style={{ color: pickupCityId === city.id ? '#fff' : colors.muted }}>{city.name}</Text></TouchableOpacity>)}</ScrollView><Field label="Package Description *" value={packageDescription} onChangeText={setPackageDescription} placeholder="What are we collecting?" /><Field label="Weight (kg) *" value={weight} onChangeText={setWeight} placeholder="1.0" keyboardType="numeric" /><Text style={[styles.label, { color: colors.muted }]}>Service Type</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{serviceItems.map((service) => <TouchableOpacity key={service.id} style={[styles.chip, { borderColor: serviceTypeId === service.id ? colors.primary : colors.border }, serviceTypeId === service.id && { backgroundColor: colors.primary }]} onPress={() => setServiceTypeId(service.id)}><Text style={{ color: serviceTypeId === service.id ? '#fff' : colors.muted }}>{service.name}</Text></TouchableOpacity>)}</ScrollView><Text style={[styles.sectionTitle, { color: colors.foreground }]}>Receiver</Text><Field label="Name *" value={receiverName} onChangeText={setReceiverName} placeholder="Receiver name" /><Field label="Phone *" value={receiverPhone} onChangeText={setReceiverPhone} placeholder="09..." keyboardType="phone-pad" /><Field label="Address *" value={receiverAddress} onChangeText={setReceiverAddress} placeholder="Receiver address" /><Text style={[styles.label, { color: colors.muted }]}>Receiver City *</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{pickupItems.map((city) => <TouchableOpacity key={city.id} style={[styles.chip, { borderColor: receiverCityId === city.id ? colors.primary : colors.border }, receiverCityId === city.id && { backgroundColor: colors.primary }]} onPress={() => setReceiverCityId(city.id)}><Text style={{ color: receiverCityId === city.id ? '#fff' : colors.muted }}>{city.name}</Text></TouchableOpacity>)}</ScrollView><TouchableOpacity style={[styles.submit, { backgroundColor: colors.primary }]} onPress={submit} disabled={createMutation.isPending}>{createMutation.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Request Pickup</Text>}</TouchableOpacity></View><Text style={[styles.sectionTitle, { color: colors.muted }]}>MY PICKUP REQUESTS</Text></View>}
-    ListEmptyComponent={<View style={styles.empty}><Text style={{ color: colors.muted }}>No pickup requests yet.</Text></View>}
-  /></ScreenContainer>;
+  const renderRequest = ({ item }: { item: PickupRequest }) => <View style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}><View style={styles.row}><Text style={[styles.requestTitle, { color: colors.foreground }]}>{item.name}</Text><Text style={[styles.state, { color: colors.primary }]}>{item.state}</Text></View><Text style={[styles.requestText, { color: colors.muted }]}>{item.company_id?.name ?? 'Provider'} · {item.waybill_count ?? 0} waybills · Pickup fee {item.pickup_charge?.toLocaleString() ?? '0'}</Text>{item.waybills?.slice(0, 3).map((waybill) => <Text key={waybill.id} style={[styles.requestText, { color: colors.primary }]}>Waybill: {waybill.name}</Text>)}</View>;
+  return <ScreenContainer><FlatList data={requests.data?.data ?? []} keyExtractor={(item) => String(item.id)} renderItem={renderRequest} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={requests.isFetching} onRefresh={refresh} tintColor={colors.primary} />} ListHeaderComponent={<View><Text style={[styles.headerTitle, { color: colors.foreground }]}>Request a Pickup</Text><Text style={[styles.subtitle, { color: colors.muted }]}>Choose a logistics company and submit one or more waybills for a single pickup.</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} style={[styles.chip, { borderColor: selectedCompanyId === provider.id ? colors.primary : colors.border }, selectedCompanyId === provider.id && { backgroundColor: colors.primary }]} onPress={() => setSelectedCompanyId(provider.id)}><Text style={{ color: selectedCompanyId === provider.id ? '#fff' : colors.muted }}>{provider.name}</Text></TouchableOpacity>)}</ScrollView>{selectedProvider && <Text style={[styles.balanceHint, { color: colors.muted }]}>Prepaid balance: {selectedProvider.wallet_balance.toLocaleString()} {selectedProvider.currency ?? 'MMK'} · Pickup fee: {items.length >= selectedProvider.free_waybill_threshold ? 'Free' : `${selectedProvider.pickup_charge.toLocaleString()} ${selectedProvider.currency ?? 'MMK'}`}</Text>}<View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}><Field label="Pickup Address *" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should we collect?" /><Field label="Contact Name *" value={contactName} onChangeText={setContactName} placeholder="Pickup contact" /><Field label="Contact Phone *" value={contactPhone} onChangeText={setContactPhone} placeholder="09..." keyboardType="phone-pad" /><Text style={[styles.label, { color: colors.muted }]}>Pickup City *</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{(cities.data ?? []).map((city) => <TouchableOpacity key={city.id} style={[styles.chip, { borderColor: pickupCityId === city.id ? colors.primary : colors.border }, pickupCityId === city.id && { backgroundColor: colors.primary }]} onPress={() => setPickupCityId(city.id)}><Text style={{ color: pickupCityId === city.id ? '#fff' : colors.muted }}>{city.name}</Text></TouchableOpacity>)}</ScrollView><Text style={[styles.sectionTitle, { color: colors.foreground }]}>WAYBILL ITEMS ({items.length})</Text>
+{items.map((item, index) => <View key={index} style={[styles.itemCard, { borderColor: colors.border }]}><View style={styles.row}><Text style={[styles.itemTitle, { color: colors.foreground }]}>Waybill {index + 1}</Text>{items.length > 1 && <TouchableOpacity onPress={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={{ color: '#DC2626' }}>Remove</Text></TouchableOpacity>}</View><Field label="Receiver Name *" value={item.receiver_name} onChangeText={(value) => updateItem(index, { receiver_name: value })} placeholder="Receiver name" /><Field label="Receiver Phone *" value={item.receiver_phone} onChangeText={(value) => updateItem(index, { receiver_phone: value })} placeholder="09..." keyboardType="phone-pad" /><Field label="Receiver Address *" value={item.receiver_address} onChangeText={(value) => updateItem(index, { receiver_address: value })} placeholder="Receiver address" /><Text style={[styles.label, { color: colors.muted }]}>Receiver City *</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{(cities.data ?? []).map((city) => <TouchableOpacity key={city.id} style={[styles.chip, { borderColor: item.receiver_city_id === city.id ? colors.primary : colors.border }, item.receiver_city_id === city.id && { backgroundColor: colors.primary }]} onPress={() => updateItem(index, { receiver_city_id: city.id })}><Text style={{ color: item.receiver_city_id === city.id ? '#fff' : colors.muted }}>{city.name}</Text></TouchableOpacity>)}</ScrollView><Field label="Weight (kg) *" value={item.weight} onChangeText={(value) => updateItem(index, { weight: value })} placeholder="1" keyboardType="numeric" /><Field label="Package Description *" value={item.package_description} onChangeText={(value) => updateItem(index, { package_description: value })} placeholder="Package description" /><Text style={[styles.label, { color: colors.muted }]}>Service Type</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{(serviceTypes.data ?? []).map((service) => <TouchableOpacity key={service.id} style={[styles.chip, { borderColor: item.service_type_id === service.id ? colors.primary : colors.border }, item.service_type_id === service.id && { backgroundColor: colors.primary }]} onPress={() => updateItem(index, { service_type_id: service.id })}><Text style={{ color: item.service_type_id === service.id ? '#fff' : colors.muted }}>{service.name}</Text></TouchableOpacity>)}</ScrollView></View>)}<TouchableOpacity style={[styles.addItem, { borderColor: colors.primary }]} onPress={() => setItems((current) => [...current, newItem()])}><Text style={{ color: colors.primary, fontWeight: '700' }}>+ Add another waybill</Text></TouchableOpacity><TouchableOpacity style={[styles.submit, { backgroundColor: colors.primary }]} onPress={submit} disabled={createMutation.isPending}>{createMutation.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Request Pickup</Text>}</TouchableOpacity></View><Text style={[styles.sectionTitle, { color: colors.muted }]}>MY PICKUP REQUESTS</Text></View>} ListEmptyComponent={<View style={styles.empty}><Text style={{ color: colors.muted }}>No pickup requests yet.</Text></View>} /></ScreenContainer>;
 }
 
-const styles = StyleSheet.create({
-  list: { padding: 16, paddingBottom: 32, gap: 10 },
-  headerTitle: { fontSize: 22, fontWeight: '700', marginBottom: 4 },
-  subtitle: { fontSize: 13, lineHeight: 19, marginBottom: 14 },
-  formCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 22 },
-  field: { marginBottom: 12 },
-  label: { fontSize: 12, marginBottom: 6 },
-  input: { minHeight: 42, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, fontSize: 14 },
-  chips: { gap: 8, paddingBottom: 12 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 18 },
-  sectionTitle: { fontSize: 14, fontWeight: '700', marginTop: 10, marginBottom: 10 },
-  submit: { minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  submitText: { color: '#fff', fontWeight: '700' },
-  requestCard: { borderWidth: 1, borderRadius: 12, padding: 13, gap: 5 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  requestTitle: { fontWeight: '700' },
-  state: { fontSize: 12, fontWeight: '600' },
-  requestText: { fontSize: 13, lineHeight: 18 },
-  empty: { alignItems: 'center', padding: 30 },
-});
+const styles = StyleSheet.create({ list: { padding: 16, paddingBottom: 32, gap: 10 }, headerTitle: { fontSize: 22, fontWeight: '700', marginBottom: 4 }, subtitle: { fontSize: 13, lineHeight: 19, marginBottom: 14 }, chips: { gap: 8, paddingBottom: 12 }, chip: { paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 18 }, balanceHint: { fontSize: 12, lineHeight: 18, marginBottom: 8 }, formCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 22 }, field: { marginBottom: 12 }, label: { fontSize: 12, marginBottom: 6 }, input: { minHeight: 42, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, fontSize: 14 }, sectionTitle: { fontSize: 14, fontWeight: '700', marginTop: 10, marginBottom: 10 }, itemCard: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }, itemTitle: { fontWeight: '700' }, row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }, addItem: { minHeight: 42, borderWidth: 1, borderStyle: 'dashed', borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }, submit: { minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, submitText: { color: '#fff', fontWeight: '700' }, requestCard: { borderWidth: 1, borderRadius: 12, padding: 13, gap: 5 }, requestTitle: { fontWeight: '700' }, state: { fontSize: 12, fontWeight: '600' }, requestText: { fontSize: 13, lineHeight: 18 }, empty: { alignItems: 'center', padding: 30 }, });
