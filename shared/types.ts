@@ -16,6 +16,9 @@ export interface UserProfile {
   id: number;
   name: string;
   email: string;
+  company_id?: number;
+  company_name?: string;
+  company_ids?: number[];
   phone?: string;
   role?: string;
   avatar?: string;
@@ -56,6 +59,7 @@ export type WaybillState =
 export interface Waybill {
   id: number;
   name: string;
+  company_id?: M2ORef;
   sender_id?: M2ORef;
   receiver_id?: M2ORef;
   sender_city_id?: M2ORef;
@@ -102,11 +106,13 @@ export type DeliveryState =
   | 'completed'
   | 'damaged'
   | 'lost'
-  | 'rejected';
+  | 'rejected'
+  | 'cancelled';
 
 export interface Delivery {
   id: number;
   name: string;
+  company_id?: M2ORef;
   sender_id?: M2ORef;
   sender_city_id?: M2ORef;
   receiver_id?: M2ORef;
@@ -130,6 +136,8 @@ export interface DeliveryUpdatePayload {
   recipient_name?: string;
   recipient_phone?: string;
   collected_amount?: number;
+  difference_reason?: string;
+  recipient_signature?: string;
   pod_image?: string;
   completed_lat?: number;
   completed_lng?: number;
@@ -142,6 +150,75 @@ export interface ScanAssignResult {
   delivery_no: string;
   waybill_no: string;
   state: DeliveryState;
+  company_id?: M2ORef;
+}
+
+// ─── Pickup Requests ──────────────────────────────────────────────────────────
+export type PickupRequestState = 'requested' | 'confirmed' | 'assigned' | 'picked_up' | 'cancelled' | 'rejected';
+
+export interface PickupRequest {
+  id: number;
+  name: string;
+  company_id?: M2ORef;
+  customer_id?: M2ORef;
+  pickup_address: string;
+  pickup_city_id?: M2ORef;
+  contact_name: string;
+  contact_phone: string;
+  package_description: string;
+  weight: number;
+  receiver_id?: M2ORef;
+  receiver_name: string;
+  receiver_phone: string;
+  receiver_address: string;
+  receiver_city_id?: M2ORef;
+  service_type_id?: M2ORef;
+  requested_date?: string;
+  notes?: string;
+  state: PickupRequestState;
+  pickup_user_id?: M2ORef;
+  waybill_id?: M2ORef;
+  assigned_time?: string;
+  picked_up_time?: string;
+}
+
+export interface PickupRequestCreatePayload {
+  pickup_address: string;
+  pickup_city_id: number;
+  contact_name: string;
+  contact_phone: string;
+  package_description: string;
+  weight: number;
+  receiver_name: string;
+  receiver_phone: string;
+  receiver_address: string;
+  receiver_city_id: number;
+  service_type_id?: number;
+  requested_date?: string;
+  notes?: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  title: string;
+  message: string;
+  notification_type: 'delivery_completed' | 'pickup' | 'message' | 'system';
+  delivery_id?: M2ORef;
+  pickup_request_id?: M2ORef;
+  is_read: boolean;
+  created_at?: string;
+  read_at?: string;
+}
+
+export interface DeliveryMessage {
+  id: number;
+  name: string;
+  delivery_id?: M2ORef;
+  sender_id?: M2ORef;
+  recipient_id?: M2ORef;
+  body: string;
+  sent_at?: string;
+  read_at?: string;
 }
 
 // ─── Customer ─────────────────────────────────────────────────────────────────

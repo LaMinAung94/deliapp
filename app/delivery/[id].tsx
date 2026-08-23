@@ -20,7 +20,7 @@ import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import SignatureScreen from 'react-native-signature-canvas';
 import { StateBadge } from '@/components/ui/state-badge';
-import { apiGetDelivery, apiUpdateDelivery } from '@/lib/api-client';
+import { apiGetDelivery, apiUpdateDelivery, apiListDeliveryMessages, apiSendDeliveryMessage } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import type { DeliveryState } from '@/shared/types';
 
@@ -71,11 +71,27 @@ export default function DeliveryDetailScreen() {
   // 💡 ScrollView ကြီး တစ်ခုလုံးကို ငြိမ်သက်သွားစေရန် သုံးမည့် မရှိမဖြစ် state
   const [scrollEnabled, setScrollEnabled] = useState(true);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [messageDraft, setMessageDraft] = useState('');
 
   const { data: delivery, isLoading, error } = useQuery({
     queryKey: ['delivery', id],
     queryFn: () => apiGetDelivery(Number(id)),
     enabled: !!id,
+  });
+
+  const { data: messages = [] } = useQuery({
+    queryKey: ['delivery-messages', id],
+    queryFn: () => apiListDeliveryMessages(Number(id)),
+    enabled: !!id,
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: (body: string) => apiSendDeliveryMessage(Number(id), body),
+    onSuccess: () => {
+      setMessageDraft('');
+      queryClient.invalidateQueries({ queryKey: ['delivery-messages', id] });
+    },
+    onError: () => Alert.alert('Message failed', 'Unable to send message. Please try again.'),
   });
 
   const updateMutation = useMutation({
@@ -269,8 +285,10 @@ export default function DeliveryDetailScreen() {
         >
           {/* Status Header */}
           <View style={[styles.statusHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.deliveryNo, { color: colors.primary }]}>{delivery.name}</Text>
-            <StateBadge state={delivery.state} />
+                          <Text style={[styles.deliveryNo, { color: colors.primary }]}>{delivery.name}</Text>
+              {delivery.company_id && <Text style={[styles.waybillRef, { color: colors.muted }]}>Company: {delivery.company_id.name}</Text>}
+              <StateBadge state={delivery.state} />
+
             {delivery.waybill_id && (
               <Text style={[styles.waybillRef, { color: colors.muted }]}>
                 Waybill: {delivery.waybill_id.name}
@@ -303,6 +321,24 @@ export default function DeliveryDetailScreen() {
                 valueColor={delivery.to_collected_amount > 0 ? '#F97316' : undefined}
               />
               <DetailRow label="Collected Amount" value={delivery.collected_amount?.toLocaleString()} colors={colors} last />
+            </View>
+          </View>
+
+          {/* Operator and Courier Messages */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.muted }]}>OPERATOR MESSAGES</Text>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {messages.length === 0 ? <Text style={[styles.emptyMessage, { color: colors.muted }]}>No messages yet.</Text> : messages.map((message) => (
+                <View key={message.id} style={[styles.messageRow, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.messageSender, { color: colors.foreground }]}>{message.sender_id?.name ?? 'User'}</Text>
+                  <Text style={[styles.messageBody, { color: colors.muted }]}>{message.body}</Text>
+                  <Text style={[styles.messageDate, { color: colors.muted }]}>{message.sent_at ? new Date(message.sent_at).toLocaleString() : ''}</Text>
+                </View>
+              ))}
+              <View style={styles.messageComposer}>
+                <TextInput style={[styles.input, styles.messageInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]} placeholder="Write to operator..." placeholderTextColor={colors.muted} value={messageDraft} onChangeText={setMessageDraft} multiline />
+                <TouchableOpacity style={[styles.sendButton, { backgroundColor: colors.primary }]} disabled={!messageDraft.trim() || sendMessageMutation.isPending} onPress={() => sendMessageMutation.mutate(messageDraft.trim())}><Text style={styles.sendButtonText}>{sendMessageMutation.isPending ? '...' : 'Send'}</Text></TouchableOpacity>
+              </View>
             </View>
           </View>
 
@@ -494,4 +530,13 @@ const styles = StyleSheet.create({
   actionButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   terminalBadge: { borderRadius: 12, borderWidth: 1, padding: 16, alignItems: 'center' },
   terminalText: { fontSize: 14, textAlign: 'center' },
+  emptyMessage: { padding: 14, fontSize: 13 },
+  messageRow: { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, gap: 3 },
+  messageSender: { fontSize: 13, fontWeight: '700' },
+  messageBody: { fontSize: 14, lineHeight: 19 },
+  messageDate: { fontSize: 10 },
+  messageComposer: { padding: 12, gap: 8 },
+  messageInput: { minHeight: 44, maxHeight: 100, paddingTop: 10, paddingBottom: 10 },
+  sendButton: { alignSelf: 'flex-end', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
+  sendButtonText: { color: '#fff', fontWeight: '700' },
 });

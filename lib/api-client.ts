@@ -12,6 +12,10 @@ import type {
   ScanAssignResult,
   PaginatedResponse,
   Customer,
+  PickupRequest,
+  PickupRequestCreatePayload,
+  NotificationItem,
+  DeliveryMessage,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -224,6 +228,64 @@ export async function apiScanToAssign(waybillName: string): Promise<{ success: b
   return res.data;
 }
 
+export interface LookupItem {
+  id: number;
+  name: string;
+}
+
+export async function apiListCities(): Promise<LookupItem[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/cities');
+  return res.data.data;
+}
+
+export async function apiListServiceTypes(): Promise<LookupItem[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/service-types');
+  return res.data.data;
+}
+
+// ─── Pickup Requests API ──────────────────────────────────────────────────────
+export interface PickupListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  state?: string;
+}
+
+export async function apiListPickupRequests(params?: PickupListParams): Promise<PaginatedResponse<PickupRequest>> {
+  const client = await getApiClient();
+  const res = await client.get<PaginatedResponse<PickupRequest>>('/pickup-requests', { params });
+  return res.data;
+}
+
+export async function apiCreatePickupRequest(payload: PickupRequestCreatePayload): Promise<PickupRequest> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: PickupRequest }>('/pickup-requests', payload);
+  return res.data.data;
+}
+
+export async function apiUpdatePickupRequest(id: number, payload: Record<string, unknown>): Promise<PickupRequest> {
+  const client = await getApiClient();
+  const res = await client.patch<{ success: boolean; data: PickupRequest }>(`/pickup-requests/${id}`, payload);
+  return res.data.data;
+}
+
+// ─── Notifications API ────────────────────────────────────────────────────────
+export async function apiListNotifications(unread = false): Promise<NotificationItem[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: NotificationItem[] }>('/notifications', {
+    params: unread ? { unread: 'true' } : undefined,
+  });
+  return res.data.data;
+}
+
+export async function apiMarkNotificationRead(id: number): Promise<NotificationItem> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: NotificationItem }>(`/notifications/${id}/read`);
+  return res.data.data;
+}
+
 // ─── Deliveries API ───────────────────────────────────────────────────────────
 
 export interface DeliveryListParams {
@@ -249,6 +311,21 @@ export async function apiGetDelivery(id: number): Promise<Delivery> {
 export async function apiUpdateDelivery(id: number, payload: DeliveryUpdatePayload): Promise<Delivery> {
   const client = await getApiClient();
   const res = await client.put<{ success: boolean; data: Delivery }>(`/deliveries/${id}`, payload);
+  return res.data.data;
+}
+
+export async function apiListDeliveryMessages(id: number): Promise<DeliveryMessage[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: DeliveryMessage[] }>(`/deliveries/${id}/messages`);
+  return res.data.data;
+}
+
+export async function apiSendDeliveryMessage(id: number, body: string, recipientId?: number): Promise<DeliveryMessage> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: DeliveryMessage }>(`/deliveries/${id}/messages`, {
+    body,
+    recipient_id: recipientId,
+  });
   return res.data.data;
 }
 

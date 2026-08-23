@@ -28,6 +28,7 @@ export function DeliveryCard({ delivery, onPress }: DeliveryCardProps) {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Text style={[styles.deliveryNo, { color: colors.primary }]}>{delivery.name}</Text>
+          {delivery.company_id && <Text style={[styles.waybillRef, { color: colors.muted }]}>Company: {delivery.company_id.name}</Text>}
           {delivery.waybill_id && (
             <Text style={[styles.waybillRef, { color: colors.muted }]}>
               WB: {delivery.waybill_id.name}
