@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { ScreenContainer } from '@/components/screen-container';
 import { StateBadge } from '@/components/ui/state-badge';
 import { apiGetWaybill } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface DetailRowProps {
   label: string;
@@ -23,10 +25,11 @@ interface DetailRowProps {
 }
 
 function DetailRow({ label, value, colors, last, valueColor }: DetailRowProps) {
+  const { width } = useWindowDimensions();
   return (
-    <View style={[styles.detailRow, !last && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
+    <View style={[styles.detailRow, width < 360 && styles.detailRowCompact, !last && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
       <Text style={[styles.detailLabel, { color: colors.muted }]}>{label}</Text>
-      <Text style={[styles.detailValue, { color: valueColor ?? colors.foreground }]} numberOfLines={2}>
+      <Text style={[styles.detailValue, width < 360 && styles.detailValueCompact, { color: valueColor ?? colors.foreground }]}>
         {value != null && value !== '' ? String(value) : '—'}
       </Text>
     </View>
@@ -37,6 +40,8 @@ export default function WaybillDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
 
   const { data: waybill, isLoading, error } = useQuery({
     queryKey: ['waybill', id],
@@ -73,11 +78,18 @@ export default function WaybillDetailScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={[styles.backBtnText, { color: colors.primary }]}>← Back</Text>
         </TouchableOpacity>
-        <Text style={[styles.navTitle, { color: colors.foreground }]}>{waybill.name}</Text>
+        <Text style={[styles.navTitle, { color: colors.foreground }]} numberOfLines={1} ellipsizeMode="middle">{waybill.name}</Text>
         <View style={styles.navRight} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 96 }]}
+      >
+        <View style={[styles.contentColumn, width >= 700 && styles.contentColumnTablet]}>
         <View style={[styles.statusHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.waybillNo, { color: colors.primary }]}>{waybill.name}</Text>
           <StateBadge state={waybill.state} />
@@ -133,6 +145,7 @@ export default function WaybillDetailScreen() {
             <DetailRow label="Net Service Charges" value={waybill.net_service_charges?.toLocaleString()} colors={colors} last />
           </View>
         </View>
+        </View>
       </ScrollView>
     </ScreenContainer>
   );
@@ -147,16 +160,21 @@ const styles = StyleSheet.create({
   backBtnText: { fontSize: 15, fontWeight: '600' },
   navTitle: { flex: 1, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   navRight: { width: 60 },
-  scrollContent: { paddingBottom: 40 },
+  scrollView: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingTop: 4, paddingHorizontal: 4 },
+  contentColumn: { width: '100%' },
+  contentColumnTablet: { maxWidth: 980, alignSelf: 'center' },
   statusHeader: { margin: 16, borderRadius: 12, borderWidth: 1, padding: 16, alignItems: 'flex-start', gap: 8 },
   waybillNo: { fontSize: 20, fontWeight: '800' },
   dateText: { fontSize: 13 },
   section: { paddingHorizontal: 16, marginBottom: 16 },
   sectionTitle: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, marginBottom: 8 },
   card: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
-  detailLabel: { fontSize: 14, flex: 1 },
-  detailValue: { fontSize: 14, fontWeight: '500', flex: 1.5, textAlign: 'right' },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  detailLabel: { fontSize: 14, flex: 1, flexShrink: 1 },
+  detailValue: { fontSize: 14, fontWeight: '500', flex: 1.5, flexShrink: 1, minWidth: 0, textAlign: 'right' },
+  detailRowCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
+  detailValueCompact: { textAlign: 'left' },
   timelineRow: { padding: 13, borderBottomWidth: 1, gap: 3 },
   timelineState: { fontSize: 13, fontWeight: '700', textTransform: 'capitalize' },
   timelineMessage: { fontSize: 13 },

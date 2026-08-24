@@ -11,7 +11,7 @@ import {
   Image,
   Platform,
   KeyboardAvoidingView,
-  StatusBar as RNStatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +23,7 @@ import { StateBadge } from '@/components/ui/state-badge';
 import { apiGetDelivery, apiUpdateDelivery, apiListDeliveryMessages, apiSendDeliveryMessage } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import type { DeliveryState } from '@/shared/types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const NEXT_STATES: Record<string, { label: string; state: DeliveryState; color?: string }[]> = {
   assigned: [{ label: 'Accept Job', state: 'accepted' }],
@@ -44,10 +45,11 @@ interface DetailRowProps {
 }
 
 function DetailRow({ label, value, colors, last, valueColor }: DetailRowProps) {
+  const { width } = useWindowDimensions();
   return (
-    <View style={[styles.detailRow, !last && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
+    <View style={[styles.detailRow, width < 360 && styles.detailRowCompact, !last && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
       <Text style={[styles.detailLabel, { color: colors.muted }]}>{label}</Text>
-      <Text style={[styles.detailValue, { color: valueColor ?? colors.foreground }]} numberOfLines={2}>
+      <Text style={[styles.detailValue, width < 360 && styles.detailValueCompact, { color: valueColor ?? colors.foreground }]}>
         {value != null && value !== '' ? String(value) : '—'}
       </Text>
     </View>
@@ -58,6 +60,8 @@ export default function DeliveryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
   const signatureRef = useRef<any>(null);
 
@@ -263,7 +267,8 @@ export default function DeliveryDetailScreen() {
   const isPendingState = updateMutation.isPending || isGettingLocation;
 
   return (
-    <View style={[styles.flex, styles.rootContainer, { backgroundColor: colors.background }]}>
+    <View style={[styles.flex, styles.rootContainer, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         
         {/* Navigation Bar */}
@@ -271,7 +276,7 @@ export default function DeliveryDetailScreen() {
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Text style={[styles.backBtnText, { color: colors.primary }]}>← Back</Text>
           </TouchableOpacity>
-          <Text style={[styles.navTitle, { color: colors.foreground }]}>{delivery.name}</Text>
+          <Text style={[styles.navTitle, { color: colors.foreground }]} numberOfLines={1} ellipsizeMode="middle">{delivery.name}</Text>
           <View style={styles.navRight} />
         </View>
 
@@ -279,10 +284,12 @@ export default function DeliveryDetailScreen() {
         <ScrollView 
           style={styles.flex}
           scrollEnabled={scrollEnabled} // 💡 ခြစ်နေစဉ် ဤနေရာကနေ scroll ကို လုံးဝဖြတ်ပိတ်ပါသည်
-          nestedScrollEnabled={false}   // 💡 WebView ရဲ့ scroll က Native ဆီ မကူးစက်စေရန် ကာကွယ်ခြင်း
-          showsVerticalScrollIndicator={false} 
-          contentContainerStyle={styles.scrollContent}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 128 }]}
         >
+          <View style={[styles.contentColumn, width >= 700 && styles.contentColumnTablet]}>
           {/* Status Header */}
           <View style={[styles.statusHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                           <Text style={[styles.deliveryNo, { color: colors.primary }]}>{delivery.name}</Text>
@@ -472,6 +479,7 @@ export default function DeliveryDetailScreen() {
               </View>
             </View>
           )}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -480,28 +488,29 @@ export default function DeliveryDetailScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  rootContainer: {
-    flex: 1,
-    paddingTop: Platform.OS === 'ios' ? 48 : (RNStatusBar.currentHeight || 24),
-  },
+  rootContainer: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center', padding: 32 },
   errorText: { fontSize: 16, marginBottom: 16 },
   backButton: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8, borderWidth: 1 },
   navBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1 },
   backBtn: { paddingRight: 12 },
   backBtnText: { fontSize: 15, fontWeight: '600' },
-  navTitle: { flex: 1, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  navTitle: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   navRight: { width: 60 },
-  scrollContent: { flexGrow: 1, paddingBottom: 180 },
+  scrollContent: { flexGrow: 1, paddingTop: 4, paddingHorizontal: 4 },
+  contentColumn: { width: '100%' },
+  contentColumnTablet: { maxWidth: 980, alignSelf: 'center' },
   statusHeader: { margin: 16, borderRadius: 12, borderWidth: 1, padding: 16, alignItems: 'flex-start', gap: 8 },
   deliveryNo: { fontSize: 20, fontWeight: '800' },
   waybillRef: { fontSize: 13 },
   section: { paddingHorizontal: 16, marginBottom: 16 },
   sectionTitle: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, marginBottom: 8 },
   card: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
-  detailLabel: { fontSize: 14, flex: 1 },
-  detailValue: { fontSize: 14, fontWeight: '500', flex: 1.5, textAlign: 'right' },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  detailLabel: { fontSize: 14, flex: 1, flexShrink: 1 },
+  detailValue: { fontSize: 14, fontWeight: '500', flex: 1.5, flexShrink: 1, minWidth: 0, textAlign: 'right' },
+  detailRowCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
+  detailValueCompact: { textAlign: 'left' },
   inputRow: { paddingHorizontal: 16, paddingVertical: 12 },
   inputLabel: { fontSize: 13, marginBottom: 6 },
   input: { height: 42, borderRadius: 8, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
@@ -524,7 +533,7 @@ const styles = StyleSheet.create({
   },
   photoButtonText: { fontSize: 14, fontWeight: '600' },
   podPreview: { width: '100%', height: '100%', resizeMode: 'cover' },
-  actionsSection: { paddingHorizontal: 16, marginTop: 16, marginBottom: 24, gap: 10 },
+  actionsSection: { paddingHorizontal: 16, marginTop: 16, marginBottom: 28, gap: 10 },
   actionButton: { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   buttonDisabled: { opacity: 0.7 },
   actionButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
