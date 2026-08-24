@@ -150,7 +150,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
-  brandBadge: { backgroundColor: '#fff', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start', marginBottom: 12 },
+  brandBadge: { alignSelf: 'flex-start', marginBottom: 14 },
   headerSection: {
     paddingTop: 20,
     paddingBottom: 28,
