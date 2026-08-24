@@ -74,6 +74,7 @@ export default function WaybillDetailScreen() {
 
   return (
     <ScreenContainer>
+      <View style={styles.screenBody}>
       <View style={[styles.navBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={[styles.backBtnText, { color: colors.primary }]}>← Back</Text>
@@ -147,6 +148,7 @@ export default function WaybillDetailScreen() {
         </View>
         </View>
       </ScrollView>
+      </View>
     </ScreenContainer>
   );
 }
@@ -160,7 +162,8 @@ const styles = StyleSheet.create({
   backBtnText: { fontSize: 15, fontWeight: '600' },
   navTitle: { flex: 1, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   navRight: { width: 60 },
-  scrollView: { flex: 1 },
+  screenBody: { flex: 1, minHeight: 0 },
+  scrollView: { flex: 1, minHeight: 0 },
   scrollContent: { flexGrow: 1, paddingTop: 4, paddingHorizontal: 4 },
   contentColumn: { width: '100%' },
   contentColumnTablet: { maxWidth: 980, alignSelf: 'center' },
