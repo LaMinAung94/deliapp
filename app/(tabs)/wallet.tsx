@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, ActivityIndicator, StyleSheet, Alert, useWindowDimensions } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
 import { useColors } from '@/hooks/use-colors';
 import { apiCreateWalletTopup, apiGetMmQr, apiGetWallet, apiListProviders, apiListWalletTopups } from '@/lib/api-client';
+import { useAuthContext } from '@/lib/auth-context';
 
 export default function WalletScreen() {
   const colors = useColors();
+  const { user } = useAuthContext();
   const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
   const { companyId } = useLocalSearchParams<{ companyId?: string }>();
@@ -27,6 +29,8 @@ export default function WalletScreen() {
   const wallet = useQuery({ queryKey: ['wallet', selected], queryFn: () => apiGetWallet(selected!), enabled: !!selected });
   const qr = useQuery({ queryKey: ['mm-qr', selected], queryFn: () => apiGetMmQr(selected!), enabled: !!selected && showQr });
   const topups = useQuery({ queryKey: ['wallet-topups'], queryFn: apiListWalletTopups, enabled: showHistory });
+
+  if (user && !user.is_customer) return <Redirect href="/(tabs)" />;
 
   const pickReceipt = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, base64: true });

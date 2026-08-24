@@ -9,13 +9,14 @@ import {
   StyleSheet,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
 import { DeliveryCard } from '@/components/ui/delivery-card';
 import { apiListDeliveries } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import type { Delivery } from '@/shared/types';
+import { useAuthContext } from '@/lib/auth-context';
 
 const STATE_FILTERS = [
   { label: 'All', value: '' },
@@ -32,6 +33,7 @@ const STATE_FILTERS = [
 export default function DeliveriesScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { user } = useAuthContext();
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -70,6 +72,8 @@ export default function DeliveriesScreen() {
   const loadMore = () => {
     if (hasMore && !isFetching) setPage((p) => p + 1);
   };
+
+  if (user?.is_customer) return <Redirect href="/(tabs)" />;
 
   return (
     <ScreenContainer>

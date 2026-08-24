@@ -49,6 +49,7 @@ export default function TabLayout() {
         name="scanner"
         options={{
           title: "Scanner",
+          href: user?.is_customer ? null : undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="qrcode.viewfinder" color={color} />,
         }}
       />
@@ -87,6 +88,7 @@ export default function TabLayout() {
         name="deliveries"
         options={{
           title: "Deliveries",
+          href: user?.is_customer ? null : undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="shippingbox.fill" color={color} />,
         }}
       />

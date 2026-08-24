@@ -9,15 +9,17 @@ import {
   Platform,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ScreenContainer } from '@/components/screen-container';
 import { apiScanToAssign } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import type { ScanAssignResult } from '@/shared/types';
+import { useAuthContext } from '@/lib/auth-context';
 
 export default function ScannerScreen() {
   const colors = useColors();
+  const { user } = useAuthContext();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -33,6 +35,8 @@ export default function ScannerScreen() {
       };
     }, [])
   );
+
+  if (user?.is_customer) return <Redirect href="/(tabs)" />;
 
   const handleBarcodeScanned = async ({ data }: { type: string; data: string }) => {
     if (scanned || isProcessing) return;
