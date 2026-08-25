@@ -22,14 +22,32 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import SignatureScreen from 'react-native-signature-canvas';
 import { ScreenContainer } from '@/components/screen-container';
-import { apiCreatePickupRequest, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiUpdatePickupRequest } from '@/lib/api-client';
+import { apiCreatePickupRequest, apiGetCustomerProfile, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiPreviewPickupPrice, apiUpdatePickupRequest } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import { useAuthContext } from '@/lib/auth-context';
-import type { PickupRequest, ProviderSummary } from '@/shared/types';
+import type { PickupPricePreview, PickupRequest, ProviderSummary } from '@/shared/types';
+import { ReceiverEditor } from '@/components/pickup/receiver-editor';
 
 type CityOption = { id: number; name: string };
 type ServiceOption = { id: number; name: string };
-type Item = { receiver_name: string; receiver_phone: string; receiver_address: string; receiver_city_id?: number; weight: string; service_type_id?: number; package_description: string };
+type Item = {
+  receiver_id?: number;
+  receiver_name: string;
+  receiver_phone: string;
+  receiver_mobile?: string;
+  receiver_mobile2?: string;
+  receiver_identity_no?: string;
+  receiver_address: string;
+  receiver_street2?: string;
+  receiver_country_id?: number;
+  receiver_state_id?: number;
+  receiver_township_id?: number;
+  receiver_ward_id?: number;
+  receiver_city_id?: number;
+  weight: string;
+  service_type_id?: number;
+  package_description: string;
+};
 const newItem = (): Item => ({ receiver_name: '', receiver_phone: '', receiver_address: '', weight: '1', package_description: '' });
 
 const formatMoney = (value: unknown) => {
@@ -103,17 +121,33 @@ function CustomerPickupForm() {
   const [contactPhone, setContactPhone] = useState('');
   const [pickupCityId, setPickupCityId] = useState<number>();
   const [items, setItems] = useState<Item[]>([newItem()]);
+  const [pricePreview, setPricePreview] = useState<PickupPricePreview | null>(null);
+  const customerProfile = useQuery({ queryKey: ['customer-profile'], queryFn: apiGetCustomerProfile });
   const selectedProvider: ProviderSummary | undefined = providers.data?.find((provider) => provider.id === selectedCompanyId);
+  const defaultsApplied = useRef(false);
 
   useEffect(() => {
     if (!selectedCompanyId && companyId) setSelectedCompanyId(Number(companyId));
     else if (!selectedCompanyId && providers.data?.[0]) setSelectedCompanyId(providers.data[0].id);
   }, [companyId, providers.data, selectedCompanyId]);
+  useEffect(() => {
+    const profile = customerProfile.data;
+    if (!profile || defaultsApplied.current) return;
+    defaultsApplied.current = true;
+    setContactName(profile.name || '');
+    setContactPhone(profile.mobile || profile.phone || '');
+    setPickupAddress([profile.street, profile.street2, profile.city, profile.l10n_mm_township_id?.name].filter(Boolean).join(', '));
+  }, [customerProfile.data]);
 
   const cities = useQuery({ queryKey: ['config', 'cities', selectedCompanyId], queryFn: () => apiListCities(selectedCompanyId), enabled: !!selectedCompanyId });
   const serviceTypes = useQuery({ queryKey: ['config', 'service-types', selectedCompanyId], queryFn: () => apiListServiceTypes(selectedCompanyId), enabled: !!selectedCompanyId });
   const requests = useQuery({ queryKey: ['pickup-requests'], queryFn: () => apiListPickupRequests({ limit: 20 }) });
-  const updateItem = (index: number, patch: Partial<Item>) => setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  const updateItem = (index: number, patch: Partial<Item>) => { setPricePreview(null); setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item)); };
+  const priceMutation = useMutation({
+    mutationFn: apiPreviewPickupPrice,
+    onSuccess: (preview) => setPricePreview(preview),
+    onError: (error: any) => Alert.alert('Price calculation failed', error?.response?.data?.error?.message ?? error?.message ?? 'Complete the city, receiver, weight, and service type fields first.'),
+  });
   const createMutation = useMutation({
     mutationFn: apiCreatePickupRequest,
     onSuccess: () => {
@@ -123,10 +157,19 @@ function CustomerPickupForm() {
     },
     onError: (error: any) => Alert.alert('Request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to create pickup request.'),
   });
+  const buildItems = () => items.map((item) => ({ ...item, weight: Number(item.weight), receiver_city_id: item.receiver_city_id! }));
+  const calculatePrice = () => {
+    if (!selectedCompanyId || !pickupCityId) return Alert.alert('Price calculation', 'Select a pickup city first.');
+    const preparedItems = buildItems();
+    if (preparedItems.some((item) => !item.receiver_city_id || !item.service_type_id || Number(item.weight) <= 0)) return Alert.alert('Price calculation', 'Select receiver city and service type, and enter a valid weight for every waybill.');
+    priceMutation.mutate({ company_id: selectedCompanyId, pickup_city_id: pickupCityId, items: preparedItems });
+  };
   const submit = () => {
     if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select a logistics company, pickup city, and complete the pickup contact fields.');
-    if (items.some((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0)) return Alert.alert('Missing waybill information', 'Complete every waybill item before submitting.');
-    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: items.length, package_description: items[0].package_description, weight: Number(items[0].weight), receiver_name: items[0].receiver_name, receiver_phone: items[0].receiver_phone, receiver_address: items[0].receiver_address, receiver_city_id: items[0].receiver_city_id, items: items.map((item) => ({ ...item, weight: Number(item.weight), receiver_city_id: item.receiver_city_id! })) });
+    const preparedItems = buildItems();
+    const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_township_id)));
+    if (missing) return Alert.alert('Missing waybill information', 'Search the receiver by mobile/mobile2/phone, or complete name, NRC, both address lines, township, receiver city, weight, service type, and package description.');
+    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, items: preparedItems });
   };
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
   const cityOptions = (cities.data ?? []) as CityOption[];
@@ -164,16 +207,16 @@ function CustomerPickupForm() {
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>WAYBILL ITEMS ({items.length})</Text>
               {items.map((item, index) => <View key={index} style={[styles.itemCard, { borderColor: colors.border }]}>
                 <View style={styles.row}><Text style={[styles.itemTitle, { color: colors.foreground }]}>Waybill {index + 1}</Text>{items.length > 1 && <TouchableOpacity onPress={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={{ color: '#DC2626' }}>Remove</Text></TouchableOpacity>}</View>
-                <Field label="Receiver Name *" value={item.receiver_name} onChangeText={(value) => updateItem(index, { receiver_name: value })} placeholder="Receiver name" />
-                <Field label="Receiver Phone *" value={item.receiver_phone} onChangeText={(value) => updateItem(index, { receiver_phone: value })} placeholder="09..." keyboardType="phone-pad" />
-                <Field label="Receiver Address *" value={item.receiver_address} onChangeText={(value) => updateItem(index, { receiver_address: value })} placeholder="Receiver address" />
-                <Dropdown label="Receiver City *" value={item.receiver_city_id} options={cityOptions} onChange={(id) => updateItem(index, { receiver_city_id: id })} placeholder={cities.isLoading ? 'Loading cities…' : 'Select receiver city'} disabled={!selectedCompanyId || cities.isLoading} />
+                <ReceiverEditor companyId={selectedCompanyId} item={item} onChange={(patch) => updateItem(index, patch)} Field={Field} />
+                <Dropdown label="Receiver City *" value={item.receiver_city_id} options={cityOptions} onChange={(id) => updateItem(index, { receiver_city_id: id, receiver_township_id: undefined, receiver_state_id: undefined, receiver_country_id: undefined, receiver_ward_id: undefined })} placeholder={cities.isLoading ? 'Loading receiver cities…' : 'Select receiver city'} disabled={!selectedCompanyId || cities.isLoading} />
                 <Field label="Weight (kg) *" value={item.weight} onChangeText={(value) => updateItem(index, { weight: value })} placeholder="1" keyboardType="numeric" />
                 <Field label="Package Description *" value={item.package_description} onChangeText={(value) => updateItem(index, { package_description: value })} placeholder="Package description" />
                 <Text style={[styles.label, { color: colors.muted }]}>Service Type</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{serviceOptions.map((service) => <TouchableOpacity key={service.id} style={[styles.chip, { borderColor: item.service_type_id === service.id ? colors.primary : colors.border }, item.service_type_id === service.id && { backgroundColor: colors.primary }]} onPress={() => updateItem(index, { service_type_id: service.id })}><Text style={{ color: item.service_type_id === service.id ? '#fff' : colors.muted }}>{service.name}</Text></TouchableOpacity>)}</ScrollView>
               </View>)}
               <TouchableOpacity style={[styles.addItem, { borderColor: colors.primary }]} onPress={() => setItems((current) => [...current, newItem()])}><Text style={{ color: colors.primary, fontWeight: '700' }}>+ Add another waybill</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.secondaryButton, { borderColor: colors.primary }]} onPress={calculatePrice} disabled={priceMutation.isPending}>{priceMutation.isPending ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary, fontWeight: '700' }}>Calculate Delivery Price</Text>}</TouchableOpacity>
+              {!!pricePreview && <View style={[styles.priceCard, { borderColor: colors.border, backgroundColor: colors.background }]}><Text style={{ color: colors.foreground, fontWeight: '800' }}>Estimated service charges: {formatMoney(pricePreview.total_service_charges)} {selectedProvider?.currency ?? 'MMK'}</Text>{pricePreview.items.map((preview, index) => <Text key={index} style={{ color: colors.muted, fontSize: 12 }}>Waybill {index + 1}: {formatMoney(preview.service_charges)} · {preview.duration_days} day(s){preview.arrival_date ? ` · Arrival ${preview.arrival_date}` : ''}</Text>)}</View>}
               <TouchableOpacity style={[styles.submit, { backgroundColor: colors.primary }]} onPress={submit} disabled={createMutation.isPending}>{createMutation.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Request Pickup</Text>}</TouchableOpacity>
             </View>
             <Text style={[styles.sectionTitle, { color: colors.muted }]}>MY PICKUP REQUESTS</Text>
@@ -302,4 +345,5 @@ const styles = StyleSheet.create({
   signatureCard: { borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, minHeight: 430 },
   signatureBox: { height: 230, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, overflow: 'hidden', backgroundColor: '#fff', marginBottom: 12 },
   preview: { width: 100, height: 70, marginTop: 12, borderRadius: 8 },
+  priceCard: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 10, gap: 4 },
 });

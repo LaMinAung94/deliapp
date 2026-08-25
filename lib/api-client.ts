@@ -23,6 +23,11 @@ import type {
   MmQrConfig,
   WalletTopup,
   CourierMonthlySummary,
+  CustomerAddress,
+  ReceiverSearchResult,
+  AddressTownship,
+  AddressWard,
+  PickupPricePreview,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -255,6 +260,36 @@ export async function apiListCities(companyId?: number): Promise<LookupItem[]> {
 export async function apiListServiceTypes(companyId?: number): Promise<LookupItem[]> {
   const client = await getApiClient();
   const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/service-types', { params: companyId ? { company_id: companyId } : undefined });
+  return res.data.data;
+}
+
+export async function apiGetCustomerProfile(): Promise<CustomerAddress> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: CustomerAddress }>('/customer/profile');
+  return res.data.data;
+}
+
+export async function apiSearchReceivers(companyId: number, query: string): Promise<ReceiverSearchResult[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ReceiverSearchResult[] }>('/receivers/search', { params: { company_id: companyId, q: query } });
+  return res.data.data;
+}
+
+export async function apiListTownships(companyId: number, cityId: number): Promise<AddressTownship[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: AddressTownship[] }>('/address/townships', { params: { company_id: companyId, city_id: cityId } });
+  return res.data.data;
+}
+
+export async function apiListWards(townshipId: number): Promise<AddressWard[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: AddressWard[] }>('/address/wards', { params: { township_id: townshipId } });
+  return res.data.data;
+}
+
+export async function apiPreviewPickupPrice(payload: Record<string, unknown>): Promise<PickupPricePreview> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: PickupPricePreview }>('/pickup-requests/price-preview', payload);
   return res.data.data;
 }
 

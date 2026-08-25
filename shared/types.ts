@@ -51,6 +51,48 @@ export interface M2ORef {
   name: string;
 }
 
+export interface CustomerAddress {
+  id: number;
+  name: string;
+  identity_no?: string;
+  email?: string;
+  phone?: string;
+  mobile?: string;
+  mobile2?: string;
+  street?: string;
+  street2?: string;
+  city?: string;
+  zip?: string;
+  country_id?: M2ORef;
+  state_id?: M2ORef;
+  l10n_mm_township_id?: M2ORef;
+  l10n_mm_ward_id?: M2ORef;
+}
+
+export interface ReceiverSearchResult extends CustomerAddress {}
+
+export interface AddressTownship extends M2ORef {
+  state_id?: M2ORef;
+  country_id?: M2ORef;
+}
+
+export interface AddressWard extends M2ORef {
+  postal_code?: string;
+  township_id: number;
+}
+
+export interface PickupPricePreviewItem {
+  service_charges: number;
+  duration_days: number;
+  arrival_date?: string | null;
+  zone_id?: M2ORef | null;
+}
+
+export interface PickupPricePreview {
+  items: PickupPricePreviewItem[];
+  total_service_charges: number;
+}
+
 // ─── Waybill ──────────────────────────────────────────────────────────────────
 
 export type WaybillState =
@@ -219,7 +261,15 @@ export interface PickupRequestLine {
   receiver_id?: M2ORef;
   receiver_name: string;
   receiver_phone: string;
+  receiver_mobile?: string;
+  receiver_mobile2?: string;
+  receiver_identity_no?: string;
   receiver_address: string;
+  receiver_street2?: string;
+  receiver_country_id?: M2ORef;
+  receiver_state_id?: M2ORef;
+  receiver_township_id?: M2ORef;
+  receiver_ward_id?: M2ORef;
   receiver_city_id?: M2ORef;
   weight: number;
   service_type_id?: M2ORef;
@@ -315,16 +365,34 @@ export interface PickupRequestCreatePayload {
   contact_phone: string;
   package_description?: string;
   weight?: number;
+  receiver_id?: number;
   receiver_name?: string;
   receiver_phone?: string;
   receiver_address?: string;
+  receiver_mobile?: string;
+  receiver_mobile2?: string;
+  receiver_identity_no?: string;
+  receiver_street2?: string;
+  receiver_country_id?: number;
+  receiver_state_id?: number;
+  receiver_township_id?: number;
+  receiver_ward_id?: number;
   receiver_city_id?: number;
   service_type_id?: number;
   planned_waybill_count?: number;
   items?: Array<{
+    receiver_id?: number;
     receiver_name: string;
     receiver_phone: string;
+    receiver_mobile?: string;
+    receiver_mobile2?: string;
+    receiver_identity_no?: string;
     receiver_address: string;
+    receiver_street2?: string;
+    receiver_country_id?: number;
+    receiver_state_id?: number;
+    receiver_township_id?: number;
+    receiver_ward_id?: number;
     receiver_city_id: number;
     weight: number;
     service_type_id?: number;
