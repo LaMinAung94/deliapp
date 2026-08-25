@@ -173,6 +173,24 @@ export default function DeliveryDetailScreen() {
     }
   };
 
+  const updateTerminalWithLocation = async (newState: 'rejected' | 'cancelled') => {
+    setIsGettingLocation(true);
+    const payload: { state: 'rejected' | 'cancelled'; status_lat?: number; status_lng?: number } = { state: newState };
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status === 'granted') {
+        const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        payload.status_lat = location.coords.latitude;
+        payload.status_lng = location.coords.longitude;
+      }
+    } catch {
+      // Outcome changes remain possible if optional GPS capture fails.
+    } finally {
+      setIsGettingLocation(false);
+    }
+    updateMutation.mutate(payload);
+  };
+
   const handleStateChange = (newState: DeliveryState) => {
     if (newState === 'completed') {
       if (!podImageBase64) {
@@ -203,7 +221,7 @@ export default function DeliveryDetailScreen() {
         actionMsg,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Confirm', style: 'destructive', onPress: () => updateMutation.mutate({ state: newState }) },
+          { text: 'Confirm', style: 'destructive', onPress: () => updateTerminalWithLocation(newState) },
         ]
       );
     } else {

@@ -138,9 +138,13 @@ export interface Delivery {
   collected_amount: number;
   assigned_time?: string;
   completed_time?: string;
+  rejected_time?: string;
+  cancelled_time?: string;
   recipient_name?: string;
   recipient_phone?: string;
   pod_image?: string;
+  status_lat?: number;
+  status_lng?: number;
 }
 
 export interface DeliveryUpdatePayload {
@@ -153,6 +157,8 @@ export interface DeliveryUpdatePayload {
   pod_image?: string;
   completed_lat?: number;
   completed_lng?: number;
+  status_lat?: number;
+  status_lng?: number;
 }
 
 // ─── Scan Result ──────────────────────────────────────────────────────────────
@@ -166,7 +172,7 @@ export interface ScanAssignResult {
 }
 
 // ─── Pickup Requests ──────────────────────────────────────────────────────────
-export type PickupRequestState = 'requested' | 'confirmed' | 'assigned' | 'picked_up' | 'cancelled' | 'rejected';
+export type PickupRequestState = 'requested' | 'confirmed' | 'assigned' | 'accepted' | 'picked_up' | 'cancelled' | 'rejected';
 
 export interface PickupRequest {
   id: number;
@@ -197,7 +203,15 @@ export interface PickupRequest {
   wallet_balance?: number;
   lines?: PickupRequestLine[];
   assigned_time?: string;
+  accepted_time?: string;
   picked_up_time?: string;
+  pickup_signature?: string;
+  pickup_image?: string;
+  pickup_signed_at?: string;
+  pickup_lat?: number;
+  pickup_lng?: number;
+  pickup_location_link?: string;
+  pickup_distance_from_branch?: number;
 }
 
 export interface PickupRequestLine {
@@ -222,6 +236,7 @@ export interface ProviderSummary {
   pickup_charge: number;
   free_waybill_threshold: number;
   waybill_count: number;
+  state_counts?: Partial<Record<WaybillState, number>>;
 }
 
 export interface WalletAccount {
@@ -274,6 +289,22 @@ export interface WalletTopup {
 export interface CustomerDashboard {
   customer_id: number;
   providers: ProviderSummary[];
+}
+
+export interface CourierMonthlySummary {
+  id: number;
+  company_id?: M2ORef;
+  courier_id?: M2ORef;
+  month_start?: string;
+  pickup_waybill_count: number;
+  pickup_total_distance: number;
+  completed_waybill_count: number;
+  completed_total_distance: number;
+  rejected_waybill_count: number;
+  rejected_total_distance: number;
+  cancelled_waybill_count: number;
+  cancelled_total_distance: number;
+  last_recomputed_at?: string;
 }
 
 export interface PickupRequestCreatePayload {

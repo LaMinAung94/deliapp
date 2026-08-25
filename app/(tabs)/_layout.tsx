@@ -64,7 +64,7 @@ export default function TabLayout() {
         name="pickup"
         options={{
           title: "Pickup",
-          href: user?.is_customer ? undefined : null,
+          href: undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="plus.circle.fill" color={color} />,
         }}
       />

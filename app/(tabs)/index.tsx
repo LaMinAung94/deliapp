@@ -17,7 +17,7 @@ import { DeliveryCard } from '@/components/ui/delivery-card';
 import { CustomerDashboard } from '@/components/customer-dashboard';
 import { AokBrand } from '@/components/ui/aok-brand';
 import { useAuthContext } from '@/lib/auth-context';
-import { apiListWaybills, apiListDeliveries } from '@/lib/api-client';
+import { apiGetCourierMonthlySummary, apiListWaybills, apiListDeliveries } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import type { Waybill, Delivery } from '@/shared/types';
 
@@ -38,6 +38,15 @@ export default function HomeScreen() {
   });
 
   const {
+    data: courierSummaries = [],
+    isLoading: mLoading,
+    refetch: refetchCourierSummary,
+  } = useQuery({
+    queryKey: ['courier-monthly-summary'],
+    queryFn: apiGetCourierMonthlySummary,
+  });
+
+  const {
     data: deliveriesData,
     isLoading: dLoading,
     refetch: refetchDeliveries,
@@ -46,11 +55,11 @@ export default function HomeScreen() {
     queryFn: () => apiListDeliveries({ limit: 5 }),
   });
 
-  const isRefreshing = wLoading || dLoading;
+  const isRefreshing = wLoading || dLoading || mLoading;
 
   const onRefresh = useCallback(async () => {
-    await Promise.all([refetchWaybills(), refetchDeliveries()]);
-  }, [refetchWaybills, refetchDeliveries]);
+    await Promise.all([refetchWaybills(), refetchDeliveries(), refetchCourierSummary()]);
+  }, [refetchWaybills, refetchDeliveries, refetchCourierSummary]);
 
   const waybills: Waybill[] = waybillsData?.data ?? [];
   const deliveries: Delivery[] = deliveriesData?.data ?? [];
@@ -61,6 +70,16 @@ export default function HomeScreen() {
     ['assigned', 'accepted', 'ongoing', 'arrived'].includes(d.state)
   ).length;
   const completedToday = deliveries.filter((d) => d.state === 'completed').length;
+  const monthly = courierSummaries.reduce((result, summary) => ({
+    pickup_waybill_count: result.pickup_waybill_count + summary.pickup_waybill_count,
+    pickup_total_distance: result.pickup_total_distance + summary.pickup_total_distance,
+    completed_waybill_count: result.completed_waybill_count + summary.completed_waybill_count,
+    completed_total_distance: result.completed_total_distance + summary.completed_total_distance,
+    rejected_waybill_count: result.rejected_waybill_count + summary.rejected_waybill_count,
+    rejected_total_distance: result.rejected_total_distance + summary.rejected_total_distance,
+    cancelled_waybill_count: result.cancelled_waybill_count + summary.cancelled_waybill_count,
+    cancelled_total_distance: result.cancelled_total_distance + summary.cancelled_total_distance,
+  }), { pickup_waybill_count: 0, pickup_total_distance: 0, completed_waybill_count: 0, completed_total_distance: 0, rejected_waybill_count: 0, rejected_total_distance: 0, cancelled_waybill_count: 0, cancelled_total_distance: 0 });
 
   const greeting = () => {
     const hour = new Date().getHours();
@@ -96,6 +115,11 @@ export default function HomeScreen() {
             <StatCard label="Active Jobs" value={pendingDeliveries} color="#D97706" />
             <StatCard label="Completed" value={completedToday} color="#16A34A" />
           </View>
+
+          <Text style={[styles.monthlyTitle, { color: colors.foreground }]}>CURRENT MONTH PERFORMANCE</Text>
+          <View style={styles.statsRow}><StatCard label="Pickup Waybills" value={monthly.pickup_waybill_count} color={colors.primary} /><StatCard label="Pickup km" value={monthly.pickup_total_distance.toFixed(1)} color="#0891B2" /></View>
+          <View style={styles.statsRow}><StatCard label="Completed / km" value={`${monthly.completed_waybill_count} / ${monthly.completed_total_distance.toFixed(1)}`} color="#16A34A" /><StatCard label="Rejected / km" value={`${monthly.rejected_waybill_count} / ${monthly.rejected_total_distance.toFixed(1)}`} color="#DC2626" /></View>
+          <View style={styles.statsRow}><StatCard label="Cancelled / km" value={`${monthly.cancelled_waybill_count} / ${monthly.cancelled_total_distance.toFixed(1)}`} color="#6B7280" /><View style={{ flex: 1 }} /></View>
 
           {/* Recent Waybills */}
           <View style={styles.section}>
@@ -164,6 +188,7 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 4 },
   statsRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   section: { marginTop: 8 },
+  monthlyTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.7, marginTop: 12, marginBottom: 8 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionTitle: { fontSize: 17, fontWeight: '700' },
   seeAll: { fontSize: 14, fontWeight: '600' },

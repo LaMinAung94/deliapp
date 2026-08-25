@@ -13,7 +13,8 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
 import { WaybillCard } from '@/components/ui/waybill-card';
-import { apiListWaybills } from '@/lib/api-client';
+import { apiGetCustomerDashboard, apiListWaybills } from '@/lib/api-client';
+import { useAuthContext } from '@/lib/auth-context';
 import { useColors } from '@/hooks/use-colors';
 import type { Waybill } from '@/shared/types';
 
@@ -30,6 +31,7 @@ const STATE_FILTERS = [
 export default function WaybillsScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { user } = useAuthContext();
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -45,6 +47,7 @@ export default function WaybillsScreen() {
     }, 400);
   };
 
+  const customerSummary = useQuery({ queryKey: ['customer-dashboard', 'waybill-status'], queryFn: apiGetCustomerDashboard, enabled: !!user?.is_customer });
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['waybills', debouncedSearch, stateFilter, page],
     queryFn: () =>
@@ -77,6 +80,15 @@ export default function WaybillsScreen() {
           <Text style={[styles.count, { color: colors.muted }]}>{pagination.total} total</Text>
         )}
       </View>
+
+      {user?.is_customer && <View style={styles.statusStrip}>
+        {[
+          ['All', customerSummary.data?.providers.reduce((sum, provider) => sum + provider.waybill_count, 0) ?? 0, colors.primary],
+          ['Active', customerSummary.data?.providers.reduce((sum, provider) => sum + (provider.state_counts?.approved ?? 0) + (provider.state_counts?.in_transit ?? 0) + (provider.state_counts?.arrived ?? 0), 0) ?? 0, '#D97706'],
+          ['Completed', customerSummary.data?.providers.reduce((sum, provider) => sum + (provider.state_counts?.completed ?? 0), 0) ?? 0, '#16A34A'],
+          ['Cancelled', customerSummary.data?.providers.reduce((sum, provider) => sum + (provider.state_counts?.cancelled ?? 0), 0) ?? 0, '#6B7280'],
+        ].map(([label, value, color]) => <View key={String(label)} style={[styles.statusCard, { borderColor: colors.border, backgroundColor: colors.surface }]}><Text style={[styles.statusValue, { color: String(color) }]}>{String(value)}</Text><Text style={[styles.statusLabel, { color: colors.muted }]}>{String(label)}</Text></View>)}
+      </View>}
 
       <View style={[styles.searchContainer, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TextInput
@@ -166,6 +178,10 @@ const styles = StyleSheet.create({
   count: { fontSize: 13 },
   searchContainer: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
   searchInput: { height: 42, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, fontSize: 14 },
+  statusStrip: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: 'transparent' },
+  statusCard: { flex: 1, minHeight: 58, borderWidth: 1, borderRadius: 10, padding: 8 },
+  statusValue: { fontSize: 18, fontWeight: '800' },
+  statusLabel: { fontSize: 10, marginTop: 2 },
   filterRow: { borderBottomWidth: 1 },
   filterContent: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },

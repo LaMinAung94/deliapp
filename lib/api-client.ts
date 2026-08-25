@@ -22,6 +22,7 @@ import type {
   WalletTransaction,
   MmQrConfig,
   WalletTopup,
+  CourierMonthlySummary,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -316,6 +317,12 @@ export async function apiCreatePickupRequest(payload: PickupRequestCreatePayload
 export async function apiUpdatePickupRequest(id: number, payload: Record<string, unknown>): Promise<PickupRequest> {
   const client = await getApiClient();
   const res = await client.patch<{ success: boolean; data: PickupRequest }>(`/pickup-requests/${id}`, payload);
+  return res.data.data;
+}
+
+export async function apiGetCourierMonthlySummary(): Promise<CourierMonthlySummary[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: CourierMonthlySummary[] }>('/courier/monthly-summary');
   return res.data.data;
 }
 
