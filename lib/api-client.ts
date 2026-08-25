@@ -257,6 +257,12 @@ export async function apiListCities(companyId?: number): Promise<LookupItem[]> {
   return res.data.data;
 }
 
+export async function apiListCountries(): Promise<LookupItem[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/countries');
+  return res.data.data;
+}
+
 export async function apiListServiceTypes(companyId?: number): Promise<LookupItem[]> {
   const client = await getApiClient();
   const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/service-types', { params: companyId ? { company_id: companyId } : undefined });

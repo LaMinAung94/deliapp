@@ -167,8 +167,8 @@ function CustomerPickupForm() {
   const submit = () => {
     if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select a logistics company, pickup city, and complete the pickup contact fields.');
     const preparedItems = buildItems();
-    const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_township_id)));
-    if (missing) return Alert.alert('Missing waybill information', 'Search the receiver by mobile/mobile2/phone, or complete name, NRC, both address lines, township, receiver city, weight, service type, and package description.');
+    const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_country_id || !item.receiver_township_id)));
+    if (missing) return Alert.alert('Missing waybill information', 'Search the receiver by mobile/mobile2/phone, or complete name, NRC, both address lines, active country, township, receiver city, weight, service type, and package description.');
     createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, items: preparedItems });
   };
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
@@ -233,6 +233,7 @@ function CourierPickupQueue() {
   const queryClient = useQueryClient();
   const [signingPickup, setSigningPickup] = useState<PickupRequest | null>(null);
   const [pickupImageBase64, setPickupImageBase64] = useState<string | null>(null);
+  const [batchErrors, setBatchErrors] = useState<Record<number, string>>({});
   const signatureRef = useRef<any>(null);
   const requests = useQuery({ queryKey: ['pickup-requests', 'courier'], queryFn: () => apiListPickupRequests({ limit: 50 }) });
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
@@ -245,18 +246,28 @@ function CourierPickupQueue() {
       if (variables.payload.action === 'picked_up') {
         try {
           await apiUpdatePickupRequest(data.id, { action: 'create_waybill' });
+          setBatchErrors((current) => { const next = { ...current }; delete next[data.id]; return next; });
           queryClient.invalidateQueries({ queryKey: ['pickup-requests', 'courier'] });
           Alert.alert('Pickup completed', 'The signed pickup is complete and the batch waybills were created.');
         } catch (error: any) {
-          Alert.alert('Pickup completed', error?.response?.data?.error?.message ?? 'Pickup is complete, but batch waybill creation needs operator/configuration follow-up.');
+          const message = error?.response?.data?.error?.message ?? error?.message ?? 'Batch waybill creation failed. Complete the missing information and retry.';
+          setBatchErrors((current) => ({ ...current, [data.id]: message }));
+          queryClient.invalidateQueries({ queryKey: ['pickup-requests', 'courier'] });
+          Alert.alert('Pickup saved', `Customer signature and pickup GPS were saved. Waybill creation failed: ${message}`);
         }
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      if (variables.payload.action === 'create_waybill') {
+        setBatchErrors((current) => { const next = { ...current }; delete next[data.id]; return next; });
+        queryClient.invalidateQueries({ queryKey: ['pickup-requests', 'courier'] });
+        Alert.alert('Waybills created', 'The pickup batch waybills were created successfully.');
       }
     },
     onError: (error: any) => Alert.alert('Pickup update failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to update pickup.'),
   });
 
   const accept = (pickup: PickupRequest) => updateMutation.mutate({ id: pickup.id, payload: { action: 'accept' } });
+  const createWaybills = (pickup: PickupRequest) => updateMutation.mutate({ id: pickup.id, payload: { action: 'create_waybill' } });
   const complete = async (signature: string) => {
     if (!signingPickup) return;
     const cleaned = signature.replace('data:image/png;base64,', '');
@@ -275,14 +286,15 @@ function CourierPickupQueue() {
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.6, base64: true });
     if (!result.canceled && result.assets[0]) setPickupImageBase64(result.assets[0].base64 ?? null);
   };
-  const pickups = (requests.data?.data ?? []).filter((pickup) => ['assigned', 'accepted'].includes(pickup.state));
+  const pickups = (requests.data?.data ?? []).filter((pickup) => pickup.state === 'assigned' || pickup.state === 'accepted' || (pickup.state === 'picked_up' && !(pickup.waybill_count ?? pickup.waybills?.length ?? 0)));
   const renderPickup = ({ item }: { item: PickupRequest }) => (
     <View style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.row}><Text style={[styles.requestTitle, { color: colors.foreground }]}>{item.name}</Text><StateLabel state={item.state} /></View>
       <Text style={[styles.requestText, { color: colors.foreground }]}>{item.contact_name} · {item.contact_phone}</Text>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.pickup_city_id?.name ?? 'Pickup city'} · {item.pickup_address}</Text>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.waybill_count ?? item.planned_waybill_count ?? 0} waybill items</Text>
-      {item.state === 'assigned' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => accept(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Accept Pickup</Text></TouchableOpacity> : <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#16A34A' }]} onPress={() => { setSigningPickup(item); setPickupImageBase64(null); }} disabled={updateMutation.isPending}><Text style={styles.submitText}>Get Customer Signature & Complete</Text></TouchableOpacity>}
+      {!!batchErrors[item.id] && <Text style={[styles.errorText, { color: '#DC2626' }]}>Waybill creation failed: {batchErrors[item.id]}</Text>}
+      {item.state === 'assigned' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => accept(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Accept Pickup</Text></TouchableOpacity> : item.state === 'accepted' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#16A34A' }]} onPress={() => { setSigningPickup(item); setPickupImageBase64(null); }} disabled={updateMutation.isPending}><Text style={styles.submitText}>Get Customer Signature & Complete</Text></TouchableOpacity> : <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => createWaybills(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Retry Create Waybills</Text></TouchableOpacity>}
     </View>
   );
 
@@ -331,7 +343,8 @@ const styles = StyleSheet.create({
   requestCard: { borderWidth: 1, borderRadius: 12, padding: 13, gap: 7 },
   requestTitle: { fontWeight: '700' },
   state: { fontSize: 12, fontWeight: '700' },
-  requestText: { fontSize: 13, lineHeight: 18 },
+  requestText: { fontSize: 13, lineHeight: 19 },
+  errorText: { fontSize: 12, lineHeight: 17, marginTop: 6 },
   actionButton: { minHeight: 44, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   secondaryButton: { minHeight: 44, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, flex: 1 },
   empty: { alignItems: 'center', padding: 30 },

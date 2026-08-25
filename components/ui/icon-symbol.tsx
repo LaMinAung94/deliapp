@@ -12,7 +12,8 @@ const MAPPING = {
   "qrcode.viewfinder": "qr-code-scanner",
   "doc.text.fill": "description",
   "shippingbox.fill": "local-shipping",
-  "person.fill": "person",
+  'person.fill': 'person',
+  'creditcard.fill': 'account-balance-wallet',
   // Navigation
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
