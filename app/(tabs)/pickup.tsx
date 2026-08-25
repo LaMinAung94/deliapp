@@ -22,7 +22,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import SignatureScreen from 'react-native-signature-canvas';
 import { ScreenContainer } from '@/components/screen-container';
-import { apiCreatePickupRequest, apiGetCustomerProfile, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiPreviewPickupPrice, apiUpdatePickupRequest } from '@/lib/api-client';
+import { apiCreatePickupRequest, apiGetCustomerProfile, apiGetPaymentOptions, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiPreviewPickupPrice, apiUpdatePickupRequest } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import { useAuthContext } from '@/lib/auth-context';
 import type { PickupPricePreview, PickupRequest, ProviderSummary } from '@/shared/types';
@@ -46,6 +46,8 @@ type Item = {
   receiver_city_id?: number;
   weight: string;
   service_type_id?: number;
+  payment_by_id?: number;
+  payment_type_id?: number;
   package_description: string;
 };
 const newItem = (): Item => ({ receiver_name: '', receiver_phone: '', receiver_address: '', weight: '1', package_description: '' });
@@ -141,6 +143,7 @@ function CustomerPickupForm() {
 
   const cities = useQuery({ queryKey: ['config', 'cities', selectedCompanyId], queryFn: () => apiListCities(selectedCompanyId), enabled: !!selectedCompanyId });
   const serviceTypes = useQuery({ queryKey: ['config', 'service-types', selectedCompanyId], queryFn: () => apiListServiceTypes(selectedCompanyId), enabled: !!selectedCompanyId });
+  const paymentOptions = useQuery({ queryKey: ['config', 'payment-options', selectedCompanyId], queryFn: () => apiGetPaymentOptions(selectedCompanyId), enabled: !!selectedCompanyId });
   const requests = useQuery({ queryKey: ['pickup-requests'], queryFn: () => apiListPickupRequests({ limit: 20 }) });
   const updateItem = (index: number, patch: Partial<Item>) => { setPricePreview(null); setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item)); };
   const priceMutation = useMutation({
@@ -157,19 +160,27 @@ function CustomerPickupForm() {
     },
     onError: (error: any) => Alert.alert('Request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to create pickup request.'),
   });
-  const buildItems = () => items.map((item) => ({ ...item, weight: Number(item.weight), receiver_city_id: item.receiver_city_id! }));
+  const buildItems = () => items.map((item) => ({
+    ...item,
+    weight: Number(item.weight),
+    receiver_city_id: item.receiver_city_id!,
+    payment_by_id: item.payment_by_id ?? paymentOptions.data?.default_payment_by_id?.id,
+    payment_type_id: item.payment_type_id ?? paymentOptions.data?.default_payment_type_id?.id,
+  }));
   const calculatePrice = () => {
     if (!selectedCompanyId || !pickupCityId) return Alert.alert('Price calculation', 'Select a pickup city first.');
+    if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
     const preparedItems = buildItems();
     if (preparedItems.some((item) => !item.receiver_city_id || !item.service_type_id || Number(item.weight) <= 0)) return Alert.alert('Price calculation', 'Select receiver city and service type, and enter a valid weight for every waybill.');
     priceMutation.mutate({ company_id: selectedCompanyId, pickup_city_id: pickupCityId, items: preparedItems });
   };
   const submit = () => {
     if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select a logistics company, pickup city, and complete the pickup contact fields.');
+    if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
     const preparedItems = buildItems();
     const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_country_id || !item.receiver_township_id)));
     if (missing) return Alert.alert('Missing waybill information', 'Search the receiver by mobile/mobile2/phone, or complete name, NRC, both address lines, active country, township, receiver city, weight, service type, and package description.');
-    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, items: preparedItems });
+    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, service_type_id: preparedItems[0].service_type_id, payment_by_id: preparedItems[0].payment_by_id, payment_type_id: preparedItems[0].payment_type_id, items: preparedItems });
   };
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
   const cityOptions = (cities.data ?? []) as CityOption[];
@@ -179,6 +190,7 @@ function CustomerPickupForm() {
     <View style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.row}><Text style={[styles.requestTitle, { color: colors.foreground }]}>{item.name}</Text><StateLabel state={item.state} /></View>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.company_id?.name ?? 'Provider'} · {item.waybill_count ?? item.planned_waybill_count ?? 0} waybills · Pickup fee {formatMoney(item.pickup_charge)}</Text>
+      <Text style={[styles.requestText, { color: colors.muted }]}>Payment By: {item.payment_by_id?.name ?? '—'} · Payment Type: {item.payment_type_id?.name ?? '—'}</Text>
       {item.waybills?.slice(0, 3).map((waybill) => <Text key={waybill.id} style={[styles.requestText, { color: colors.primary }]}>Waybill: {waybill.name}</Text>)}
     </View>
   );
@@ -199,6 +211,8 @@ function CustomerPickupForm() {
               {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} style={[styles.chip, { borderColor: selectedCompanyId === provider.id ? colors.primary : colors.border }, selectedCompanyId === provider.id && { backgroundColor: colors.primary }]} onPress={() => { setSelectedCompanyId(provider.id); setPickupCityId(undefined); setItems((current) => current.map((item) => ({ ...item, receiver_city_id: undefined }))); }}><Text style={{ color: selectedCompanyId === provider.id ? '#fff' : colors.muted }}>{provider.name}</Text></TouchableOpacity>)}
             </ScrollView>
             {selectedProvider && <Text style={[styles.balanceHint, { color: colors.muted }]}>Prepaid balance: {formatMoney(selectedProvider.wallet_balance)} {selectedProvider.currency ?? 'MMK'} · Pickup fee: {items.length >= safeThreshold(selectedProvider.free_waybill_threshold) ? 'Free' : `${formatMoney(selectedProvider.pickup_charge)} ${selectedProvider.currency ?? 'MMK'}`}</Text>}
+            <Text style={[styles.paymentHint, { color: colors.foreground }]}>Default Payment By: {paymentOptions.data?.default_payment_by_id?.name ?? (paymentOptions.isLoading ? 'Loading…' : 'Not configured')}</Text>
+            <Text style={[styles.paymentHint, { color: colors.foreground }]}>Default Payment Type: {paymentOptions.data?.default_payment_type_id?.name ?? (paymentOptions.isLoading ? 'Loading…' : 'Not configured')}</Text>
             <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Field label="Pickup Address *" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should we collect?" />
               <Field label="Contact Name *" value={contactName} onChangeText={setContactName} placeholder="Pickup contact" />
@@ -293,6 +307,7 @@ function CourierPickupQueue() {
       <Text style={[styles.requestText, { color: colors.foreground }]}>{item.contact_name} · {item.contact_phone}</Text>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.pickup_city_id?.name ?? 'Pickup city'} · {item.pickup_address}</Text>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.waybill_count ?? item.planned_waybill_count ?? 0} waybill items</Text>
+      <Text style={[styles.requestText, { color: colors.muted }]}>Payment By: {item.payment_by_id?.name ?? '—'} · Payment Type: {item.payment_type_id?.name ?? '—'}</Text>
       {!!batchErrors[item.id] && <Text style={[styles.errorText, { color: '#DC2626' }]}>Waybill creation failed: {batchErrors[item.id]}</Text>}
       {item.state === 'assigned' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => accept(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Accept Pickup</Text></TouchableOpacity> : item.state === 'accepted' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#16A34A' }]} onPress={() => { setSigningPickup(item); setPickupImageBase64(null); }} disabled={updateMutation.isPending}><Text style={styles.submitText}>Get Customer Signature & Complete</Text></TouchableOpacity> : <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => createWaybills(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Retry Create Waybills</Text></TouchableOpacity>}
     </View>
@@ -328,6 +343,7 @@ const styles = StyleSheet.create({
   chips: { gap: 8, paddingBottom: 12 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 18 },
   balanceHint: { fontSize: 12, lineHeight: 18, marginBottom: 8 },
+  paymentHint: { fontSize: 12, lineHeight: 18 },
   formCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 22 },
   field: { marginBottom: 12 },
   label: { fontSize: 12, marginBottom: 6 },

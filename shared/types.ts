@@ -216,6 +216,21 @@ export interface ScanAssignResult {
 // ─── Pickup Requests ──────────────────────────────────────────────────────────
 export type PickupRequestState = 'requested' | 'confirmed' | 'assigned' | 'accepted' | 'picked_up' | 'cancelled' | 'rejected';
 
+export interface PaymentOption {
+  id: number;
+  name: string;
+  code?: string;
+}
+
+export interface PaymentOptions {
+  payment_by: PaymentOption[];
+  payment_type: PaymentOption[];
+  default_payment_by_id?: M2ORef;
+  default_payment_type_id?: M2ORef;
+  customer_type?: M2ORef;
+  allow_bypass?: 'all' | 'allow';
+}
+
 export interface PickupRequest {
   id: number;
   name: string;
@@ -233,6 +248,8 @@ export interface PickupRequest {
   receiver_address: string;
   receiver_city_id?: M2ORef;
   service_type_id?: M2ORef;
+  payment_by_id?: M2ORef;
+  payment_type_id?: M2ORef;
   requested_date?: string;
   notes?: string;
   state: PickupRequestState;
@@ -273,6 +290,8 @@ export interface PickupRequestLine {
   receiver_city_id?: M2ORef;
   weight: number;
   service_type_id?: M2ORef;
+  payment_by_id?: M2ORef;
+  payment_type_id?: M2ORef;
   package_description: string;
   waybill_id?: M2ORef;
 }
@@ -379,6 +398,8 @@ export interface PickupRequestCreatePayload {
   receiver_ward_id?: number;
   receiver_city_id?: number;
   service_type_id?: number;
+  payment_by_id?: number;
+  payment_type_id?: number;
   planned_waybill_count?: number;
   items?: Array<{
     receiver_id?: number;
@@ -396,6 +417,8 @@ export interface PickupRequestCreatePayload {
     receiver_city_id: number;
     weight: number;
     service_type_id?: number;
+    payment_by_id?: number;
+    payment_type_id?: number;
     package_description: string;
     notes?: string;
   }>;

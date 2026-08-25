@@ -28,6 +28,7 @@ import type {
   AddressTownship,
   AddressWard,
   PickupPricePreview,
+  PaymentOptions,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -260,6 +261,12 @@ export async function apiListCities(companyId?: number): Promise<LookupItem[]> {
 export async function apiListCountries(): Promise<LookupItem[]> {
   const client = await getApiClient();
   const res = await client.get<{ success: boolean; data: LookupItem[] }>('/config/countries');
+  return res.data.data;
+}
+
+export async function apiGetPaymentOptions(companyId?: number): Promise<PaymentOptions> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: PaymentOptions }>('/config/payment-options', { params: companyId ? { company_id: companyId } : undefined });
   return res.data.data;
 }
 
