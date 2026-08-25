@@ -25,8 +25,8 @@ export default function HomeScreen() {
   const { user } = useAuthContext();
   const colors = useColors();
   const router = useRouter();
-
-  if (user?.is_customer) return <CustomerDashboard />;
+  const isCustomer = user?.is_customer === true;
+  const canLoadCourierHome = !!user && !isCustomer;
 
   const {
     data: waybillsData,
@@ -35,7 +35,9 @@ export default function HomeScreen() {
   } = useQuery({
     queryKey: ['waybills', 'recent'],
     queryFn: () => apiListWaybills({ limit: 5 }),
+    enabled: canLoadCourierHome,
   });
+
 
   const {
     data: courierSummaries = [],
@@ -44,7 +46,9 @@ export default function HomeScreen() {
   } = useQuery({
     queryKey: ['courier-monthly-summary'],
     queryFn: apiGetCourierMonthlySummary,
+    enabled: canLoadCourierHome,
   });
+
 
   const {
     data: deliveriesData,
@@ -53,13 +57,18 @@ export default function HomeScreen() {
   } = useQuery({
     queryKey: ['deliveries', 'recent'],
     queryFn: () => apiListDeliveries({ limit: 5 }),
+    enabled: canLoadCourierHome,
   });
+
 
   const isRefreshing = wLoading || dLoading || mLoading;
 
   const onRefresh = useCallback(async () => {
     await Promise.all([refetchWaybills(), refetchDeliveries(), refetchCourierSummary()]);
   }, [refetchWaybills, refetchDeliveries, refetchCourierSummary]);
+
+  if (isCustomer) return <CustomerDashboard />;
+  if (!user) return null;
 
   const waybills: Waybill[] = waybillsData?.data ?? [];
   const deliveries: Delivery[] = deliveriesData?.data ?? [];
