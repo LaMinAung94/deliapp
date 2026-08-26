@@ -208,7 +208,13 @@ export async function apiGetMe(): Promise<UserProfile> {
 
 // ─── Provider API ──────────────────────────────────────────────────────────────
 
-export async function apiRegisterProvider(serverUrl: string, payload: { company_name: string; email: string; password: string; phone?: string; address?: string; provider_code?: string; payment_phone?: string; bank_name?: string; bank_account_name?: string; bank_account_number?: string; payment_instructions?: string }): Promise<ProviderRegistrationResponse> {
+export async function apiGetProviderRegistrationPayment(serverUrl: string): Promise<MmQrConfig> {
+  const rootUrl = serverUrl.replace(/\/+$/, '').replace(/\/api\/v1\/?$/, '');
+  const res = await axios.get<{ success: boolean; data: MmQrConfig }>(`${rootUrl}/api/v1/providers/registration-payment-info`);
+  return res.data.data;
+}
+
+export async function apiRegisterProvider(serverUrl: string, payload: { company_name: string; email: string; password: string; phone?: string; address?: string; provider_code?: string; payment_phone?: string; bank_name?: string; bank_account_name?: string; bank_account_number?: string; payment_instructions?: string; registration_transfer_reference?: string; registration_receipt_base64?: string; registration_receipt_filename?: string }): Promise<ProviderRegistrationResponse> {
   const rootUrl = serverUrl.replace(/\/+$/, '').replace(/\/api\/v1\/?$/, '');
   await tokenStorage.saveBaseUrl(rootUrl);
   const res = await axios.post<{ success: boolean; data: ProviderRegistrationResponse }>(`${rootUrl}/api/v1/providers/register`, payload);
