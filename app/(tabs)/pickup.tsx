@@ -10,6 +10,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -48,9 +49,17 @@ type Item = {
   service_type_id?: number;
   payment_by_id?: number;
   payment_type_id?: number;
+  service_cod?: boolean;
+  cod: string;
   package_description: string;
 };
-const newItem = (): Item => ({ receiver_name: '', receiver_phone: '', receiver_address: '', weight: '1', package_description: '' });
+const newItem = (): Item => ({ receiver_name: '', receiver_phone: '', receiver_address: '', weight: '1', service_cod: false, cod: '', package_description: '' });
+
+const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const isValidPickupDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= todayIso();
 
 const formatMoney = (value: unknown) => {
   const amount = Number(value ?? 0);
@@ -116,22 +125,25 @@ function CustomerPickupForm() {
   const colors = useColors();
   const queryClient = useQueryClient();
   const { companyId } = useLocalSearchParams<{ companyId?: string }>();
+  const { user } = useAuthContext();
   const providers = useQuery({ queryKey: ['providers'], queryFn: apiListProviders });
+  const registeredProviderId = user?.registered_logistics_company?.id;
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [pickupCityId, setPickupCityId] = useState<number>();
+  const [requestedDate, setRequestedDate] = useState(todayIso());
   const [items, setItems] = useState<Item[]>([newItem()]);
   const [pricePreview, setPricePreview] = useState<PickupPricePreview | null>(null);
   const customerProfile = useQuery({ queryKey: ['customer-profile'], queryFn: apiGetCustomerProfile });
   const selectedProvider: ProviderSummary | undefined = providers.data?.find((provider) => provider.id === selectedCompanyId);
   const defaultsApplied = useRef(false);
-
   useEffect(() => {
-    if (!selectedCompanyId && companyId) setSelectedCompanyId(Number(companyId));
+    if (registeredProviderId) setSelectedCompanyId(registeredProviderId);
+    else if (!selectedCompanyId && companyId) setSelectedCompanyId(Number(companyId));
     else if (!selectedCompanyId && providers.data?.[0]) setSelectedCompanyId(providers.data[0].id);
-  }, [companyId, providers.data, selectedCompanyId]);
+  }, [companyId, providers.data, registeredProviderId, selectedCompanyId]);
   useEffect(() => {
     const profile = customerProfile.data;
     if (!profile || defaultsApplied.current) return;
@@ -144,6 +156,11 @@ function CustomerPickupForm() {
   const cities = useQuery({ queryKey: ['config', 'cities', selectedCompanyId], queryFn: () => apiListCities(selectedCompanyId), enabled: !!selectedCompanyId });
   const serviceTypes = useQuery({ queryKey: ['config', 'service-types', selectedCompanyId], queryFn: () => apiListServiceTypes(selectedCompanyId), enabled: !!selectedCompanyId });
   const paymentOptions = useQuery({ queryKey: ['config', 'payment-options', selectedCompanyId], queryFn: () => apiGetPaymentOptions(selectedCompanyId), enabled: !!selectedCompanyId });
+  const defaultPaymentBy = paymentOptions.data?.default_payment_by_id;
+  const defaultPaymentType = paymentOptions.data?.default_payment_type_id;
+  const paymentByCode = paymentOptions.data?.payment_by.find((option) => option.id === defaultPaymentBy?.id)?.code;
+  const paymentTypeCode = paymentOptions.data?.payment_type.find((option) => option.id === defaultPaymentType?.id)?.code;
+  const codAllowed = paymentByCode === 'sender' && paymentTypeCode === 'postpaid';
   const requests = useQuery({ queryKey: ['pickup-requests'], queryFn: () => apiListPickupRequests({ limit: 20 }) });
   const updateItem = (index: number, patch: Partial<Item>) => { setPricePreview(null); setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item)); };
   const priceMutation = useMutation({
@@ -155,7 +172,7 @@ function CustomerPickupForm() {
     mutationFn: apiCreatePickupRequest,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pickup-requests'] });
-      setPickupAddress(''); setContactName(''); setContactPhone(''); setPickupCityId(undefined); setItems([newItem()]);
+      setPickupAddress(''); setContactName(''); setContactPhone(''); setPickupCityId(undefined); setRequestedDate(todayIso()); setItems([newItem()]);
       Alert.alert('Pickup requested', 'The pickup request was sent to the selected logistics company.');
     },
     onError: (error: any) => Alert.alert('Request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to create pickup request.'),
@@ -164,23 +181,31 @@ function CustomerPickupForm() {
     ...item,
     weight: Number(item.weight),
     receiver_city_id: item.receiver_city_id!,
+    service_cod: Boolean(item.service_cod),
+    cod: item.service_cod ? Number(item.cod || 0) : 0,
     payment_by_id: item.payment_by_id ?? paymentOptions.data?.default_payment_by_id?.id,
     payment_type_id: item.payment_type_id ?? paymentOptions.data?.default_payment_type_id?.id,
   }));
   const calculatePrice = () => {
     if (!selectedCompanyId || !pickupCityId) return Alert.alert('Price calculation', 'Select a pickup city first.');
     if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
+    if (!isValidPickupDate(requestedDate)) return Alert.alert('Pickup date', 'Enter a valid pickup date in YYYY-MM-DD format. The date cannot be in the past.');
     const preparedItems = buildItems();
+    if (preparedItems.some((item) => item.service_cod && !codAllowed)) return Alert.alert('COD unavailable', 'COD requires the configured Sender payment and Postpaid payment type.');
+    if (preparedItems.some((item) => item.service_cod && item.cod <= 0)) return Alert.alert('COD amount', 'Enter a COD amount greater than zero for every COD waybill.');
     if (preparedItems.some((item) => !item.receiver_city_id || !item.service_type_id || Number(item.weight) <= 0)) return Alert.alert('Price calculation', 'Select receiver city and service type, and enter a valid weight for every waybill.');
-    priceMutation.mutate({ company_id: selectedCompanyId, pickup_city_id: pickupCityId, items: preparedItems });
+    priceMutation.mutate({ company_id: selectedCompanyId, pickup_city_id: pickupCityId, requested_date: requestedDate, items: preparedItems });
   };
   const submit = () => {
-    if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select a logistics company, pickup city, and complete the pickup contact fields.');
+    if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select the registered logistics company, pickup city, and complete the pickup contact fields.');
+    if (!isValidPickupDate(requestedDate)) return Alert.alert('Pickup date', 'Enter a valid pickup date in YYYY-MM-DD format. The date cannot be in the past.');
     if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
     const preparedItems = buildItems();
+    if (preparedItems.some((item) => item.service_cod && !codAllowed)) return Alert.alert('COD unavailable', 'COD requires the configured Sender payment and Postpaid payment type.');
+    if (preparedItems.some((item) => item.service_cod && item.cod <= 0)) return Alert.alert('COD amount', 'Enter a COD amount greater than zero for every COD waybill.');
     const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_country_id || !item.receiver_township_id)));
     if (missing) return Alert.alert('Missing waybill information', 'Search the receiver by mobile/mobile2/phone, or complete name, NRC, both address lines, active country, township, receiver city, weight, service type, and package description.');
-    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, service_type_id: preparedItems[0].service_type_id, payment_by_id: preparedItems[0].payment_by_id, payment_type_id: preparedItems[0].payment_type_id, items: preparedItems });
+    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, requested_date: requestedDate, service_cod: preparedItems[0].service_cod, cod: preparedItems[0].cod, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, service_type_id: preparedItems[0].service_type_id, payment_by_id: preparedItems[0].payment_by_id, payment_type_id: preparedItems[0].payment_type_id, items: preparedItems });
   };
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
   const cityOptions = (cities.data ?? []) as CityOption[];
@@ -190,7 +215,8 @@ function CustomerPickupForm() {
     <View style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.row}><Text style={[styles.requestTitle, { color: colors.foreground }]}>{item.name}</Text><StateLabel state={item.state} /></View>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.company_id?.name ?? 'Provider'} · {item.waybill_count ?? item.planned_waybill_count ?? 0} waybills · Pickup fee {formatMoney(item.pickup_charge)}</Text>
-      <Text style={[styles.requestText, { color: colors.muted }]}>Payment By: {item.payment_by_id?.name ?? '—'} · Payment Type: {item.payment_type_id?.name ?? '—'}</Text>
+      <Text style={[styles.requestText, { color: colors.muted }]}>Pickup date: {item.requested_date ?? '—'} · Payment: {item.payment_by_id?.name ?? '—'} / {item.payment_type_id?.name ?? '—'}</Text>
+      {item.service_cod && <Text style={[styles.requestText, { color: colors.warning }]}>COD: {formatMoney(item.cod)} MMK</Text>}
       {item.waybills?.slice(0, 3).map((waybill) => <Text key={waybill.id} style={[styles.requestText, { color: colors.primary }]}>Waybill: {waybill.name}</Text>)}
     </View>
   );
@@ -207,9 +233,11 @@ function CustomerPickupForm() {
           <View>
             <Text style={[styles.headerTitle, { color: colors.foreground }]}>Request a Pickup</Text>
             <Text style={[styles.subtitle, { color: colors.muted }]}>Choose a logistics company and submit one or more waybills for a single pickup.</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} style={[styles.chip, { borderColor: selectedCompanyId === provider.id ? colors.primary : colors.border }, selectedCompanyId === provider.id && { backgroundColor: colors.primary }]} onPress={() => { setSelectedCompanyId(provider.id); setPickupCityId(undefined); setItems((current) => current.map((item) => ({ ...item, receiver_city_id: undefined }))); }}><Text style={{ color: selectedCompanyId === provider.id ? '#fff' : colors.muted }}>{provider.name}</Text></TouchableOpacity>)}
-            </ScrollView>
+            <View style={[styles.lockedProvider, { borderColor: colors.primary, backgroundColor: colors.background }]}>
+              <Text style={[styles.label, { color: colors.muted }]}>Registered Logistics Company</Text>
+              <Text style={{ color: colors.foreground, fontWeight: '800' }}>{selectedProvider?.name ?? user?.registered_logistics_company?.name ?? 'No active provider assigned'}</Text>
+              <Text style={[styles.lockedHint, { color: colors.muted }]}>Your account can request pickups only from its registered provider.</Text>
+            </View>
             {selectedProvider && <Text style={[styles.balanceHint, { color: colors.muted }]}>Prepaid balance: {formatMoney(selectedProvider.wallet_balance)} {selectedProvider.currency ?? 'MMK'} · Pickup fee: {items.length >= safeThreshold(selectedProvider.free_waybill_threshold) ? 'Free' : `${formatMoney(selectedProvider.pickup_charge)} ${selectedProvider.currency ?? 'MMK'}`}</Text>}
             <Text style={[styles.paymentHint, { color: colors.foreground }]}>Default Payment By: {paymentOptions.data?.default_payment_by_id?.name ?? (paymentOptions.isLoading ? 'Loading…' : 'Not configured')}</Text>
             <Text style={[styles.paymentHint, { color: colors.foreground }]}>Default Payment Type: {paymentOptions.data?.default_payment_type_id?.name ?? (paymentOptions.isLoading ? 'Loading…' : 'Not configured')}</Text>
@@ -217,6 +245,8 @@ function CustomerPickupForm() {
               <Field label="Pickup Address *" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should we collect?" />
               <Field label="Contact Name *" value={contactName} onChangeText={setContactName} placeholder="Pickup contact" />
               <Field label="Contact Phone *" value={contactPhone} onChangeText={setContactPhone} placeholder="09..." keyboardType="phone-pad" />
+              <Field label="Requested Pickup Date * (YYYY-MM-DD)" value={requestedDate} onChangeText={setRequestedDate} placeholder={todayIso()} />
+              <Text style={[styles.dateHint, { color: colors.muted }]}>Choose today or a future pickup date.</Text>
               <Dropdown label="Pickup City *" value={pickupCityId} options={cityOptions} onChange={setPickupCityId} placeholder={cities.isLoading ? 'Loading cities…' : 'Select pickup city'} disabled={!selectedCompanyId || cities.isLoading} />
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>WAYBILL ITEMS ({items.length})</Text>
               {items.map((item, index) => <View key={index} style={[styles.itemCard, { borderColor: colors.border }]}>
@@ -225,6 +255,14 @@ function CustomerPickupForm() {
                 <Dropdown label="Receiver City *" value={item.receiver_city_id} options={cityOptions} onChange={(id) => updateItem(index, { receiver_city_id: id, receiver_township_id: undefined, receiver_state_id: undefined, receiver_country_id: undefined, receiver_ward_id: undefined })} placeholder={cities.isLoading ? 'Loading receiver cities…' : 'Select receiver city'} disabled={!selectedCompanyId || cities.isLoading} />
                 <Field label="Weight (kg) *" value={item.weight} onChangeText={(value) => updateItem(index, { weight: value })} placeholder="1" keyboardType="numeric" />
                 <Field label="Package Description *" value={item.package_description} onChangeText={(value) => updateItem(index, { package_description: value })} placeholder="Package description" />
+                <View style={styles.codRow}>
+                  <View style={styles.codCopy}>
+                    <Text style={[styles.label, { color: colors.foreground, marginBottom: 2 }]}>Cash on Delivery (COD)</Text>
+                    <Text style={[styles.lockedHint, { color: colors.muted }]}>{codAllowed ? 'Collect this amount from the receiver.' : 'Requires Sender payment and Postpaid type.'}</Text>
+                  </View>
+                  <Switch value={Boolean(item.service_cod)} onValueChange={(value) => updateItem(index, { service_cod: value, cod: value ? item.cod : '' })} disabled={!codAllowed} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#fff" />
+                </View>
+                {item.service_cod && <Field label="COD Amount (MMK) *" value={item.cod} onChangeText={(value) => updateItem(index, { cod: value })} placeholder="0" keyboardType="numeric" />}
                 <Text style={[styles.label, { color: colors.muted }]}>Service Type</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{serviceOptions.map((service) => <TouchableOpacity key={service.id} style={[styles.chip, { borderColor: item.service_type_id === service.id ? colors.primary : colors.border }, item.service_type_id === service.id && { backgroundColor: colors.primary }]} onPress={() => updateItem(index, { service_type_id: service.id })}><Text style={{ color: item.service_type_id === service.id ? '#fff' : colors.muted }}>{service.name}</Text></TouchableOpacity>)}</ScrollView>
               </View>)}
@@ -306,8 +344,9 @@ function CourierPickupQueue() {
       <View style={styles.row}><Text style={[styles.requestTitle, { color: colors.foreground }]}>{item.name}</Text><StateLabel state={item.state} /></View>
       <Text style={[styles.requestText, { color: colors.foreground }]}>{item.contact_name} · {item.contact_phone}</Text>
       <Text style={[styles.requestText, { color: colors.muted }]}>{item.pickup_city_id?.name ?? 'Pickup city'} · {item.pickup_address}</Text>
-      <Text style={[styles.requestText, { color: colors.muted }]}>{item.waybill_count ?? item.planned_waybill_count ?? 0} waybill items</Text>
+      <Text style={[styles.requestText, { color: colors.muted }]}>{item.waybill_count ?? item.planned_waybill_count ?? 0} waybill items · Pickup date {item.requested_date ?? '—'}</Text>
       <Text style={[styles.requestText, { color: colors.muted }]}>Payment By: {item.payment_by_id?.name ?? '—'} · Payment Type: {item.payment_type_id?.name ?? '—'}</Text>
+      {item.service_cod && <Text style={[styles.requestText, { color: colors.warning }]}>COD: {formatMoney(item.cod)} MMK</Text>}
       {!!batchErrors[item.id] && <Text style={[styles.errorText, { color: '#DC2626' }]}>Waybill creation failed: {batchErrors[item.id]}</Text>}
       {item.state === 'assigned' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => accept(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Accept Pickup</Text></TouchableOpacity> : item.state === 'accepted' ? <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#16A34A' }]} onPress={() => { setSigningPickup(item); setPickupImageBase64(null); }} disabled={updateMutation.isPending}><Text style={styles.submitText}>Get Customer Signature & Complete</Text></TouchableOpacity> : <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => createWaybills(item)} disabled={updateMutation.isPending}><Text style={styles.submitText}>Retry Create Waybills</Text></TouchableOpacity>}
     </View>
@@ -375,4 +414,9 @@ const styles = StyleSheet.create({
   signatureBox: { height: 230, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, overflow: 'hidden', backgroundColor: '#fff', marginBottom: 12 },
   preview: { width: 100, height: 70, marginTop: 12, borderRadius: 8 },
   priceCard: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 10, gap: 4 },
+  lockedProvider: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 10 },
+  lockedHint: { fontSize: 11, lineHeight: 16 },
+  dateHint: { fontSize: 11, marginTop: -8, marginBottom: 10 },
+  codRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
+  codCopy: { flex: 1 },
 });

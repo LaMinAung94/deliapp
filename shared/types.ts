@@ -27,6 +27,7 @@ export interface UserProfile {
   phone?: string;
   role?: string;
   avatar?: string;
+  registered_logistics_company?: M2ORef;
 }
 
 // ─── Pagination ───────────────────────────────────────────────────────────────
@@ -124,6 +125,7 @@ export interface Waybill {
   payment_by_id?: M2ORef;
   payment_type_id?: M2ORef;
   service_charges?: number;
+  service_cod?: boolean;
   cod: number;
   cod_commission?: number;
   net_service_charges?: number;
@@ -251,6 +253,8 @@ export interface PickupRequest {
   payment_by_id?: M2ORef;
   payment_type_id?: M2ORef;
   requested_date?: string;
+  service_cod?: boolean;
+  cod?: number;
   notes?: string;
   state: PickupRequestState;
   pickup_user_id?: M2ORef;
@@ -292,6 +296,8 @@ export interface PickupRequestLine {
   service_type_id?: M2ORef;
   payment_by_id?: M2ORef;
   payment_type_id?: M2ORef;
+  service_cod?: boolean;
+  cod?: number;
   package_description: string;
   waybill_id?: M2ORef;
 }
@@ -400,6 +406,8 @@ export interface PickupRequestCreatePayload {
   service_type_id?: number;
   payment_by_id?: number;
   payment_type_id?: number;
+  service_cod?: boolean;
+  cod?: number;
   planned_waybill_count?: number;
   items?: Array<{
     receiver_id?: number;
@@ -419,6 +427,8 @@ export interface PickupRequestCreatePayload {
     service_type_id?: number;
     payment_by_id?: number;
     payment_type_id?: number;
+    service_cod?: boolean;
+    cod?: number;
     package_description: string;
     notes?: string;
   }>;

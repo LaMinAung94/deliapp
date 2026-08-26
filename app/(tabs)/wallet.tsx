@@ -23,8 +23,9 @@ export default function WalletScreen() {
   const [transferReference, setTransferReference] = useState('');
   const [receiptBase64, setReceiptBase64] = useState<string>();
   const [receiptFilename, setReceiptFilename] = useState<string>();
+  const registeredProviderId = user?.registered_logistics_company?.id;
 
-  const selected = selectedCompanyId ?? providers.data?.[0]?.id;
+  const selected = registeredProviderId ?? selectedCompanyId ?? providers.data?.[0]?.id;
   const qrUri = (value?: string, filename?: string) => {
     if (!value) return undefined;
     const normalized = value.trim();
@@ -93,13 +94,11 @@ export default function WalletScreen() {
         <Text style={[styles.title, { color: colors.foreground }]}>Prepaid Wallet</Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>Choose a provider, check your balance, and add funds when needed.</Text>
 
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>LOGISTICS COMPANY</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {(providers.data ?? []).map((provider) => {
-            const active = provider.id === selected;
-            return <TouchableOpacity key={provider.id} style={[styles.chip, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : colors.surface }]} onPress={() => { setSelectedCompanyId(provider.id); setShowQr(false); setShowTopupForm(false); }}><Text style={[styles.chipText, { color: active ? '#fff' : colors.foreground }]}>{provider.name}</Text></TouchableOpacity>;
-          })}
-        </ScrollView>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>REGISTERED LOGISTICS COMPANY</Text>
+        <View style={[styles.lockedProvider, { borderColor: colors.primary, backgroundColor: colors.surface }]}>
+          <Text style={[styles.lockedProviderName, { color: colors.foreground }]}>{selectedProvider.name}</Text>
+          <Text style={[styles.lockedProviderHint, { color: colors.muted }]}>Your wallet and payment QR are restricted to your registered provider.</Text>
+        </View>
 
         <View style={[styles.balanceCard, { backgroundColor: colors.primary }]}>
           <Text style={styles.balanceLabel}>{selectedProvider.name} wallet balance</Text>
@@ -143,6 +142,9 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginTop: 20, marginBottom: 10 },
   chips: { gap: 8, paddingBottom: 2 },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
+  lockedProvider: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 16 },
+  lockedProviderName: { fontSize: 15, fontWeight: '800' },
+  lockedProviderHint: { fontSize: 11, lineHeight: 16, marginTop: 4 },
   chipText: { fontSize: 13, fontWeight: '600' },
   balanceCard: { borderRadius: 16, padding: 20, marginTop: 18 },
   balanceLabel: { color: 'rgba(255,255,255,0.82)', fontSize: 12 },
