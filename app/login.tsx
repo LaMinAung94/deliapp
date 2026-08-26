@@ -15,7 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { useAuthContext } from '@/lib/auth-context';
 import { useColors } from '@/hooks/use-colors';
-import { AokBrand } from '@/components/ui/aok-brand';
+import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
 
 export default function LoginScreen() {
   const { login } = useAuthContext();
@@ -64,8 +64,8 @@ export default function LoginScreen() {
       >
         {/* Logo / Header */}
         <View style={styles.header}>
-          <AokBrand width={260} />
-          <Text style={[styles.appName, { color: colors.foreground }]}>AOK Express Delivery</Text>
+          <KingOfExpressBrand width={260} />
+          <Text style={[styles.appName, { color: colors.foreground }]}>King Of Express</Text>
           <Text style={[styles.tagline, { color: colors.muted }]}>Fast, reliable delivery management</Text>
         </View>
 
@@ -140,7 +140,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.footer, { color: colors.muted }]}>AOK Express Delivery v1.0.0</Text>
+        <Text style={[styles.footer, { color: colors.muted }]}>King Of Express · Logistics Management v1.0.0</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

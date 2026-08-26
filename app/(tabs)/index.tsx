@@ -15,7 +15,7 @@ import { StatCard } from '@/components/ui/stat-card';
 import { WaybillCard } from '@/components/ui/waybill-card';
 import { DeliveryCard } from '@/components/ui/delivery-card';
 import { CustomerDashboard } from '@/components/customer-dashboard';
-import { AokBrand } from '@/components/ui/aok-brand';
+import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
 import { useAuthContext } from '@/lib/auth-context';
 import { apiGetCourierMonthlySummary, apiListWaybills, apiListDeliveries } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
@@ -108,10 +108,10 @@ export default function HomeScreen() {
       >
         {/* Header */}
         <View style={[styles.headerSection, { backgroundColor: colors.primary }]}>
-          <View style={styles.brandBadge}><AokBrand width={150} compact /></View>
+          <View style={styles.brandBadge}><KingOfExpressBrand width={150} compact /></View>
           <Text style={styles.greeting}>{greeting()},</Text>
           <Text style={styles.userName}>{user?.name ?? 'Driver'}</Text>
-          <Text style={styles.headerSub}>AOK Express Delivery Management</Text>
+          <Text style={styles.headerSub}>King Of Express Logistics</Text>
         </View>
 
         <View style={styles.body}>
