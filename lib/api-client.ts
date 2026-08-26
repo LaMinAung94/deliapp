@@ -29,6 +29,11 @@ import type {
   AddressWard,
   PickupPricePreview,
   PaymentOptions,
+  ProviderDashboard,
+  ProviderAccountSummary,
+  ProviderRegistrationResponse,
+  ProviderTopup,
+  ProviderConfigItem,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -199,6 +204,69 @@ export async function apiGetMe(): Promise<UserProfile> {
   const res = await client.get<{ success: boolean; data: UserProfile } | UserProfile>('/auth/me');
   const d = res.data as { success?: boolean; data?: UserProfile };
   return d.data ?? (res.data as unknown as UserProfile);
+}
+
+// ─── Provider API ──────────────────────────────────────────────────────────────
+
+export async function apiRegisterProvider(serverUrl: string, payload: { company_name: string; email: string; password: string; phone?: string; address?: string; provider_code?: string }): Promise<ProviderRegistrationResponse> {
+  const rootUrl = serverUrl.replace(/\/+$/, '').replace(/\/api\/v1\/?$/, '');
+  await tokenStorage.saveBaseUrl(rootUrl);
+  const res = await axios.post<{ success: boolean; data: ProviderRegistrationResponse }>(`${rootUrl}/api/v1/providers/register`, payload);
+  return res.data.data;
+}
+
+export async function apiProviderRegistrationStatus(token: string): Promise<ProviderRegistrationResponse & { rejection_reason?: string }> {
+  const rootUrl = ((await tokenStorage.getBaseUrl()) || '').replace(/\/api\/v1\/?$/, '');
+  const res = await axios.get<{ success: boolean; data: ProviderRegistrationResponse & { rejection_reason?: string } }>(`${rootUrl}/api/v1/providers/registration-status`, { params: { token } });
+  return res.data.data;
+}
+
+export async function apiProviderDashboard(): Promise<ProviderDashboard> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderDashboard }>('/provider/dashboard');
+  return res.data.data;
+}
+
+export async function apiProviderAccount(): Promise<ProviderAccountSummary> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderAccountSummary }>('/provider/account');
+  return res.data.data;
+}
+
+export async function apiProviderTopup(payload: { amount: number; transfer_reference: string; receipt_base64: string; receipt_filename?: string; note?: string }): Promise<ProviderTopup> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: ProviderTopup }>('/provider/topups', payload);
+  return res.data.data;
+}
+
+export async function apiProviderConfig(key: string): Promise<ProviderConfigItem[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderConfigItem[] }>(`/provider/config/${key}`);
+  return res.data.data;
+}
+
+export async function apiSaveProviderConfig(key: string, payload: Record<string, unknown>): Promise<ProviderConfigItem> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: ProviderConfigItem }>(`/provider/config/${key}`, payload);
+  return res.data.data;
+}
+
+export async function apiProviderCustomers(): Promise<Customer[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: Customer[] }>('/provider/customers');
+  return res.data.data;
+}
+
+export async function apiCreateProviderCustomer(payload: Record<string, unknown>): Promise<Customer> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: Customer }>('/provider/customers', payload);
+  return res.data.data;
+}
+
+export async function apiImportProviderCouriers(payload: { filename: string; file_base64: string; update_existing?: boolean }): Promise<{ result_message: string }> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: { result_message: string } }>('/provider/couriers/import', payload);
+  return res.data.data;
 }
 
 // ─── Waybills API ─────────────────────────────────────────────────────────────

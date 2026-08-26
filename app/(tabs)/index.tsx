@@ -15,6 +15,7 @@ import { StatCard } from '@/components/ui/stat-card';
 import { WaybillCard } from '@/components/ui/waybill-card';
 import { DeliveryCard } from '@/components/ui/delivery-card';
 import { CustomerDashboard } from '@/components/customer-dashboard';
+import { ProviderDashboard } from '@/components/provider-dashboard';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
 import { useAuthContext } from '@/lib/auth-context';
 import { apiGetCourierMonthlySummary, apiListWaybills, apiListDeliveries } from '@/lib/api-client';
@@ -26,7 +27,8 @@ export default function HomeScreen() {
   const colors = useColors();
   const router = useRouter();
   const isCustomer = user?.is_customer === true;
-  const canLoadCourierHome = !!user && !isCustomer;
+  const isProviderAdmin = user?.is_provider_admin === true;
+  const canLoadCourierHome = !!user && !isCustomer && !isProviderAdmin;
 
   const {
     data: waybillsData,
@@ -68,6 +70,7 @@ export default function HomeScreen() {
   }, [refetchWaybills, refetchDeliveries, refetchCourierSummary]);
 
   if (isCustomer) return <CustomerDashboard />;
+  if (isProviderAdmin) return <ProviderDashboard />;
   if (!user) return null;
 
   const waybills: Waybill[] = waybillsData?.data ?? [];

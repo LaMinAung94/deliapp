@@ -14,11 +14,13 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { useAuthContext } from '@/lib/auth-context';
+import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/use-colors';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
 
 export default function LoginScreen() {
   const { login } = useAuthContext();
+  const router = useRouter();
   const colors = useColors();
 
   const [serverUrl, setServerUrl] = useState('');
@@ -137,6 +139,9 @@ export default function LoginScreen() {
             ) : (
               <Text style={styles.loginButtonText}>Sign In</Text>
             )}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/provider-register' as never)} style={{ alignItems: 'center', paddingVertical: 8 }}>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>Register as a Logistics Provider</Text>
           </TouchableOpacity>
         </View>
 

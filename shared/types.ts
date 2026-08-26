@@ -23,6 +23,8 @@ export interface UserProfile {
   is_operator?: boolean;
   is_courier?: boolean;
   is_customer?: boolean;
+  is_provider_admin?: boolean;
+  provider_company_id?: number;
   groups?: string[];
   phone?: string;
   role?: string;
@@ -364,6 +366,43 @@ export interface WalletTopup {
 export interface CustomerDashboard {
   customer_id: number;
   providers: ProviderSummary[];
+}
+
+export interface ProviderAccountSummary {
+  company_id: number;
+  balance: number;
+  currency: string;
+  credit_limit: number;
+  monthly_subscription_fee: number;
+  completed_waybill_fee: number;
+  registration_deposit: number;
+}
+
+export interface ProviderDashboard {
+  company: { id: number; name: string; approval_state: string; vendor_active: boolean };
+  account: ProviderAccountSummary;
+  counts: { customers: number; pickups: number; waybills: number };
+}
+
+export interface ProviderRegistrationResponse {
+  registration_token: string;
+  state: 'pending' | 'approved' | 'rejected';
+  company_id: number;
+  company_name: string;
+  message?: string;
+}
+
+export interface ProviderTopup {
+  id: number;
+  name: string;
+  state: 'pending' | 'approved' | 'rejected';
+  amount: number;
+}
+
+export interface ProviderConfigItem {
+  id: number;
+  name: string;
+  [key: string]: unknown;
 }
 
 export interface CourierMonthlySummary {

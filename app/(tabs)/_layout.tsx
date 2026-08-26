@@ -49,7 +49,7 @@ export default function TabLayout() {
         name="scanner"
         options={{
           title: "Scanner",
-          href: user?.is_customer ? null : undefined,
+          href: user?.is_customer || user?.is_provider_admin ? null : undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="qrcode.viewfinder" color={color} />,
         }}
       />
@@ -64,7 +64,7 @@ export default function TabLayout() {
         name="pickup"
         options={{
           title: "Pickup",
-          href: undefined,
+          href: user?.is_provider_admin ? null : undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="plus.circle.fill" color={color} />,
         }}
       />
@@ -88,7 +88,7 @@ export default function TabLayout() {
         name="deliveries"
         options={{
           title: "Deliveries",
-          href: user?.is_customer ? null : undefined,
+          href: user?.is_customer || user?.is_provider_admin ? null : undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="shippingbox.fill" color={color} />,
         }}
       />
