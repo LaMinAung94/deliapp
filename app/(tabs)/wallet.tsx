@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Image, ActivityIndicator, StyleSheet, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, StyleSheet, Alert, useWindowDimensions } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,14 +26,6 @@ export default function WalletScreen() {
   const registeredProviderId = user?.registered_logistics_company?.id;
 
   const selected = registeredProviderId ?? selectedCompanyId ?? providers.data?.[0]?.id;
-  const qrUri = (value?: string, filename?: string) => {
-    if (!value) return undefined;
-    const normalized = value.trim();
-    if (normalized.startsWith('data:') || normalized.startsWith('http://') || normalized.startsWith('https://')) return normalized;
-    const extension = (filename?.split('.').pop() || 'png').toLowerCase();
-    const mime = extension === 'jpg' || extension === 'jpeg' ? 'jpeg' : extension === 'webp' ? 'webp' : 'png';
-    return `data:image/${mime};base64,${normalized.replace(/\s/g, '')}`;
-  };
   const selectedProvider = providers.data?.find((provider) => provider.id === selected);
   const wallet = useQuery({ queryKey: ['wallet', selected], queryFn: () => apiGetWallet(selected!), enabled: !!selected });
   const qr = useQuery({ queryKey: ['mm-qr', selected], queryFn: () => apiGetMmQr(selected!), enabled: !!selected && showQr });
@@ -97,7 +89,7 @@ export default function WalletScreen() {
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>REGISTERED LOGISTICS COMPANY</Text>
         <View style={[styles.lockedProvider, { borderColor: colors.primary, backgroundColor: colors.surface }]}>
           <Text style={[styles.lockedProviderName, { color: colors.foreground }]}>{selectedProvider.name}</Text>
-          <Text style={[styles.lockedProviderHint, { color: colors.muted }]}>Your wallet and payment QR are restricted to your registered provider.</Text>
+          <Text style={[styles.lockedProviderHint, { color: colors.muted }]}>Your wallet and payment information are restricted to your registered provider.</Text>
         </View>
 
         <View style={[styles.balanceCard, { backgroundColor: colors.primary }]}>
@@ -107,12 +99,12 @@ export default function WalletScreen() {
         </View>
 
         <View style={[styles.actionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.actionTextBlock}><Text style={[styles.actionTitle, { color: colors.foreground }]}>Add money</Text><Text style={[styles.actionHint, { color: colors.muted }]}>Pay with the provider’s MM QR and submit your receipt.</Text></View>
-          <TouchableOpacity style={[styles.outlineButton, { borderColor: colors.primary }]} onPress={() => setShowQr((value) => !value)}><Text style={{ color: colors.primary, fontWeight: '700' }}>{showQr ? 'Hide QR' : 'View QR'}</Text></TouchableOpacity>
+          <View style={styles.actionTextBlock}><Text style={[styles.actionTitle, { color: colors.foreground }]}>Add money</Text><Text style={[styles.actionHint, { color: colors.muted }]}>Transfer to the provider bank account or payment phone and submit your receipt.</Text></View>
+          <TouchableOpacity style={[styles.outlineButton, { borderColor: colors.primary }]} onPress={() => setShowQr((value) => !value)}><Text style={{ color: colors.primary, fontWeight: '700' }}>{showQr ? 'Hide Details' : 'View Payment Details'}</Text></TouchableOpacity>
         </View>
 
         {showQr && <View style={[styles.qrCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {qr.isLoading ? <ActivityIndicator color={colors.primary} /> : qr.isError ? <View style={styles.center}><Text style={[styles.emptyText, { color: '#DC2626' }]}>Unable to load the provider QR.</Text><TouchableOpacity style={[styles.outlineButton, { borderColor: colors.primary }]} onPress={() => qr.refetch()}><Text style={{ color: colors.primary, fontWeight: '700' }}>Retry</Text></TouchableOpacity></View> : qr.data ? <><Text style={[styles.cardTitle, { color: colors.foreground }]}>{qr.data.name}</Text>{qrUri(qr.data.qr_image, qr.data.qr_filename) ? <Image source={{ uri: qrUri(qr.data.qr_image, qr.data.qr_filename) }} style={styles.qr} resizeMode="contain" /> : <Text style={[styles.emptyText, { color: colors.muted }]}>QR image is not available. Please contact the provider.</Text>}<Text style={[styles.account, { color: colors.foreground }]}>{qr.data.bank_name}</Text><Text style={[styles.account, { color: colors.foreground }]}>{qr.data.account_name} · {qr.data.account_number}</Text>{qr.data.instructions && <Text style={[styles.instructions, { color: colors.muted }]}>{qr.data.instructions}</Text>}<TouchableOpacity style={[styles.primaryButton, { backgroundColor: colors.primary }]} onPress={() => setShowTopupForm(true)}><Text style={styles.primaryButtonText}>I Have Paid</Text></TouchableOpacity></> : <Text style={[styles.emptyText, { color: colors.muted }]}>MM QR is not configured for this provider.</Text>}
+          {qr.isLoading ? <ActivityIndicator color={colors.primary} /> : qr.isError ? <View style={styles.center}><Text style={[styles.emptyText, { color: '#DC2626' }]}>Unable to load provider payment details.</Text><TouchableOpacity style={[styles.outlineButton, { borderColor: colors.primary }]} onPress={() => qr.refetch()}><Text style={{ color: colors.primary, fontWeight: '700' }}>Retry</Text></TouchableOpacity></View> : qr.data ? <><Text style={[styles.cardTitle, { color: colors.foreground }]}>{qr.data.name}</Text>{qr.data.payment_phone && <Text style={[styles.account, { color: colors.foreground }]}>Payment Phone: {qr.data.payment_phone}</Text>}{qr.data.bank_name && <Text style={[styles.account, { color: colors.foreground }]}>Bank: {qr.data.bank_name}</Text>}{qr.data.account_name && <Text style={[styles.account, { color: colors.foreground }]}>Account Name: {qr.data.account_name}</Text>}{qr.data.account_number && <Text style={[styles.account, { color: colors.foreground }]}>Account Number: {qr.data.account_number}</Text>}{qr.data.instructions && <Text style={[styles.instructions, { color: colors.muted }]}>{qr.data.instructions}</Text>}<TouchableOpacity style={[styles.primaryButton, { backgroundColor: colors.primary }]} onPress={() => setShowTopupForm(true)}><Text style={styles.primaryButtonText}>I Have Paid</Text></TouchableOpacity></> : <Text style={[styles.emptyText, { color: colors.muted }]}>Provider payment details are not configured.</Text>}
         </View>}
 
         <View style={[styles.actionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>

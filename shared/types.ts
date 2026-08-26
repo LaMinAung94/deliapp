@@ -339,12 +339,13 @@ export interface WalletTransaction {
 export interface MmQrConfig {
   company_id: number;
   name: string;
-  bank_name: string;
-  account_name: string;
-  account_number: string;
-  qr_image: string;
-  qr_filename?: string;
+  payment_phone?: string;
+  bank_name?: string;
+  account_name?: string;
+  account_number?: string;
   instructions?: string;
+  qr_image?: string;
+  qr_filename?: string;
 }
 
 export interface WalletTopup {
