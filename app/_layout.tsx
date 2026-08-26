@@ -25,7 +25,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isLoading) return;
-    const inAuthGroup = (segments as string[])[0] === 'login';
+    const inAuthGroup = ['login', 'provider-register'].includes((segments as string[])[0] || '');
     if (!isAuthenticated && !inAuthGroup) {
       router.replace('/login' as never);
     } else if (isAuthenticated && inAuthGroup) {
@@ -44,6 +44,7 @@ function RootLayoutInner() {
       <AuthGuard>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="login" />
+          <Stack.Screen name="provider-register" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="waybill/[id]" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="delivery/[id]" options={{ presentation: 'modal', headerShown: false }} />
