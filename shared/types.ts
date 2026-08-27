@@ -357,6 +357,7 @@ export interface WalletTopup {
   currency?: string;
   transfer_reference: string;
   receipt_filename?: string;
+  receipt_image_url?: string;
   note?: string;
   state: 'pending' | 'approved' | 'rejected';
   submitted_at?: string;
@@ -398,6 +399,8 @@ export interface ProviderTopup {
   name: string;
   state: 'pending' | 'approved' | 'rejected';
   amount: number;
+  receipt_image_url?: string;
+  receipt_filename?: string;
 }
 
 export interface ProviderConfigItem {

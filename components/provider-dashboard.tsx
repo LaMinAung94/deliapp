@@ -12,6 +12,7 @@ export function ProviderDashboard() {
   if (isLoading) return <ScreenContainer><ActivityIndicator color={colors.primary} style={{ marginTop: 60 }} /></ScreenContainer>;
   if (!data) return <ScreenContainer className="p-4"><Text className="text-foreground">Provider dashboard is unavailable.</Text></ScreenContainer>;
   const { company, account, counts } = data;
+  const currency = account.currency || 'MMK';
   return (
     <ScreenContainer>
       <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} tintColor={colors.primary} />}>
@@ -22,13 +23,13 @@ export function ProviderDashboard() {
         </View>
         <View style={{ padding: 16, gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}><StatCard label="Customers" value={counts.customers} color={colors.primary} /><StatCard label="Pickups" value={counts.pickups} color="#7C3AED" /></View>
-          <View style={{ flexDirection: 'row', gap: 12 }}><StatCard label="Waybills" value={counts.waybills} color="#0891B2" /><StatCard label="Balance" value={`${account.balance.toLocaleString()} ${account.currency}`} color={account.balance < 0 ? '#DC2626' : '#16A34A'} /></View>
+          <View style={{ flexDirection: 'row', gap: 12 }}><StatCard label="Waybills" value={counts.waybills} color="#0891B2" /><StatCard label="Balance" value={`${account.balance.toLocaleString()} ${currency}`} color={account.balance < 0 ? '#DC2626' : '#16A34A'} /></View>
           <View style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: 16, gap: 8 }}>
             <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: '700' }}>Provider Account</Text>
-            <Text style={{ color: colors.muted }}>Credit available: {account.credit_limit.toLocaleString()} {account.currency}</Text>
-            <Text style={{ color: colors.muted }}>Monthly fee: {account.monthly_subscription_fee.toLocaleString()} {account.currency}</Text>
-            <Text style={{ color: colors.muted }}>Per completed waybill: {account.completed_waybill_fee.toLocaleString()} {account.currency}</Text>
-            <Text style={{ color: colors.muted }}>Registration deposit: {account.registration_deposit.toLocaleString()} {account.currency}</Text>
+            <Text style={{ color: colors.muted }}>Credit available: {account.credit_limit.toLocaleString()} {currency}</Text>
+            <Text style={{ color: colors.muted }}>Monthly fee: {account.monthly_subscription_fee.toLocaleString()} {currency}</Text>
+            <Text style={{ color: colors.muted }}>Per completed waybill: {account.completed_waybill_fee.toLocaleString()} {currency}</Text>
+            <Text style={{ color: colors.muted }}>Registration deposit: {account.registration_deposit.toLocaleString()} {currency}</Text>
           </View>
           <Text style={{ color: colors.muted, fontSize: 12 }}>Prepaid top-ups are submitted with payment evidence and credited after platform approval. If prepaid funds reach zero, operations may use credit only up to the configured limit.</Text>
         </View>

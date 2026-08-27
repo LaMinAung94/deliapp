@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, StyleSheet, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, StyleSheet, Alert, Image, useWindowDimensions } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -120,7 +120,7 @@ export default function WalletScreen() {
         </View>}
 
         <TouchableOpacity style={styles.historyToggle} onPress={() => setShowHistory((value) => !value)}><Text style={[styles.sectionLabel, { color: colors.muted }]}>{showHistory ? 'HIDE TOP-UP HISTORY' : 'VIEW TOP-UP HISTORY'}</Text><Text style={{ color: colors.primary }}>{showHistory ? 'Hide' : 'Show'}</Text></TouchableOpacity>
-        {showHistory && <View style={[styles.historyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>{topups.isLoading ? <ActivityIndicator color={colors.primary} /> : history.length === 0 ? <Text style={[styles.emptyText, { color: colors.muted }]}>No top-up submissions for this provider.</Text> : history.map((item) => <View key={item.id} style={[styles.historyRow, { borderBottomColor: colors.border }]}><View style={styles.historyMain}><Text style={[styles.historyName, { color: colors.foreground }]}>{item.name}</Text><Text style={[styles.historyText, { color: colors.muted }]}>{item.amount.toLocaleString()} {item.currency ?? 'MMK'} · {item.transfer_reference}</Text></View><Text style={[styles.status, { color: item.state === 'approved' ? '#16A34A' : item.state === 'rejected' ? '#DC2626' : '#D97706' }]}>{item.state}</Text></View>)}</View>}
+        {showHistory && <View style={[styles.historyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>{topups.isLoading ? <ActivityIndicator color={colors.primary} /> : history.length === 0 ? <Text style={[styles.emptyText, { color: colors.muted }]}>No top-up submissions for this provider.</Text> : history.map((item) => <View key={item.id} style={[styles.historyRow, { borderBottomColor: colors.border }]}><View style={styles.historyMain}><Text style={[styles.historyName, { color: colors.foreground }]}>{item.name}</Text><Text style={[styles.historyText, { color: colors.muted }]}>{item.amount.toLocaleString()} {item.currency ?? 'MMK'} · {item.transfer_reference}</Text>{item.receipt_image_url ? <Image source={{ uri: item.receipt_image_url }} style={styles.receiptThumb} accessibilityLabel={`${item.name} payment receipt`} /> : null}</View><Text style={[styles.status, { color: item.state === 'approved' ? '#16A34A' : item.state === 'rejected' ? '#DC2626' : '#D97706' }]}>{item.state}</Text></View>)}</View>}
       </ScrollView>
     </ScreenContainer>
   );
@@ -161,6 +161,7 @@ const styles = StyleSheet.create({
   historyCard: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, marginTop: 4 },
   historyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
   historyMain: { flex: 1, minWidth: 0 },
+  receiptThumb: { width: 84, height: 56, borderRadius: 6, marginTop: 8, resizeMode: 'cover' },
   historyName: { fontWeight: '800' },
   historyText: { fontSize: 12, marginTop: 3 },
   status: { fontWeight: '800', textTransform: 'capitalize' },
