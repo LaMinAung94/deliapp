@@ -38,7 +38,7 @@ export function CustomerDashboard() {
     <ScreenContainer>
       <ScrollView refreshControl={<RefreshControl refreshing={dashboard.isFetching || waybills.isFetching} onRefresh={refresh} tintColor={colors.primary} />} contentContainerStyle={styles.content}>
         <View style={[styles.brandPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}><KingOfExpressBrand width={220} compact /></View>
-        <View style={[styles.hero, { backgroundColor: colors.primary }]}><Text style={styles.heroEyebrow}>KING OF EXPRESS</Text><Text style={styles.heroTitle}>Your logistics, in one place</Text><Text style={styles.heroText}>Choose a logistics company, request pickup, and track every waybill.</Text></View>
+        <View style={[styles.hero, { backgroundColor: colors.primary }]}><Text style={styles.heroEyebrow}>AOK LOGISTICS</Text><Text style={styles.heroTitle}>Your logistics, in one place</Text><Text style={styles.heroText}>Choose a logistics company, request pickup, and track every waybill.</Text></View>
 
         <View style={styles.sectionHeader}><Text style={[styles.sectionTitle, { color: colors.foreground }]}>YOUR WAYBILL STATUS</Text><TouchableOpacity onPress={() => router.push('/(tabs)/waybills' as never)}><Text style={{ color: colors.primary, fontWeight: '700' }}>View all</Text></TouchableOpacity></View>
         <View style={styles.statusGrid}>

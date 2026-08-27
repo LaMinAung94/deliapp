@@ -28,11 +28,11 @@ const schemeFromBundleId = `manus${timestamp}`;
 
 const env = {
   // App branding - update these values directly (do not use env vars)
-  appName: "King Of Express",
-  appSlug: "king-of-express",
+  appName: "AOK Logistics",
+  appSlug: "aok-logistics",
   // S3 URL of the app logo - set this to the URL returned by generate_image when creating custom logo
   // Leave empty to use the default icon from assets/images/icon.png
-  logoUrl: "./assets/images/king-of-express-logo.png",
+  logoUrl: "./assets/images/aok-logo.png",
   scheme: schemeFromBundleId,
   iosBundleId: bundleId,
   androidPackage: bundleId,
@@ -43,7 +43,7 @@ const config: ExpoConfig = {
   slug: env.appSlug,
   version: "1.0.0",
   orientation: "portrait",
-  icon: "./assets/images/king-of-express-icon.png",
+  icon: "./assets/images/aok-icon.png",
   scheme: env.scheme,
   userInterfaceStyle: "automatic",
   newArchEnabled: true,
@@ -57,7 +57,7 @@ const config: ExpoConfig = {
   android: {
     adaptiveIcon: {
       backgroundColor: "#FFFFFF",
-      foregroundImage: "./assets/images/king-of-express-android-foreground.png",
+      foregroundImage: "./assets/images/android-icon-foreground.png",
     },
     edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
@@ -80,7 +80,7 @@ const config: ExpoConfig = {
   web: {
     bundler: "metro",
     output: "static",
-    favicon: "./assets/images/king-of-express-favicon.png",
+    favicon: "./assets/images/aok-favicon.png",
   },
   plugins: [
     "expo-router",
@@ -115,7 +115,7 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        image: "./assets/images/king-of-express-splash.png",
+        image: "./assets/images/aok-splash.png",
         imageWidth: 200,
         resizeMode: "contain",
         backgroundColor: "#ffffff",

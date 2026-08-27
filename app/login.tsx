@@ -17,6 +17,7 @@ import { useAuthContext } from '@/lib/auth-context';
 import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/use-colors';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
+import { getApiErrorMessage } from '@/lib/api-client';
 
 export default function LoginScreen() {
   const { login } = useAuthContext();
@@ -41,13 +42,7 @@ export default function LoginScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: unknown) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const axiosErr = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
-      const msg =
-        axiosErr?.response?.data?.error ||
-        axiosErr?.response?.data?.message ||
-        axiosErr?.message ||
-        'Login failed. Please check your credentials.';
-      Alert.alert('Login Failed', msg);
+      Alert.alert('Login Failed', getApiErrorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }
@@ -67,7 +62,7 @@ export default function LoginScreen() {
         {/* Logo / Header */}
         <View style={styles.header}>
           <KingOfExpressBrand width={260} />
-          <Text style={[styles.appName, { color: colors.foreground }]}>King Of Express</Text>
+          <Text style={[styles.appName, { color: colors.foreground }]}>AOK Logistics</Text>
           <Text style={[styles.tagline, { color: colors.muted }]}>Fast, reliable delivery management</Text>
         </View>
 
@@ -145,7 +140,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.footer, { color: colors.muted }]}>King Of Express · Logistics Management v1.0.0</Text>
+        <Text style={[styles.footer, { color: colors.muted }]}>AOK Logistics · Logistics Management v1.0.0</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

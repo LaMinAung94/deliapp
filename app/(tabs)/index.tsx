@@ -114,7 +114,7 @@ export default function HomeScreen() {
           <View style={styles.brandBadge}><KingOfExpressBrand width={150} compact /></View>
           <Text style={styles.greeting}>{greeting()},</Text>
           <Text style={styles.userName}>{user?.name ?? 'Driver'}</Text>
-          <Text style={styles.headerSub}>King Of Express Logistics</Text>
+          <Text style={styles.headerSub}>AOK Logistics</Text>
         </View>
 
         <View style={styles.body}>

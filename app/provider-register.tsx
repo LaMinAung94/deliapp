@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColors } from '@/hooks/use-colors';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
-import { apiGetProviderRegistrationPayment, apiRegisterProvider } from '@/lib/api-client';
+import { apiGetProviderRegistrationPayment, apiRegisterProvider, getApiErrorMessage } from '@/lib/api-client';
 
 function RegistrationField({ colors, label, value, onChangeText, secureTextEntry, keyboardType }: any) {
   return <View style={styles.group}><Text style={[styles.label, { color: colors.muted }]}>{label}</Text><TextInput style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]} value={value} onChangeText={onChangeText} secureTextEntry={secureTextEntry} keyboardType={keyboardType} autoCapitalize="none" /></View>;
@@ -43,7 +43,7 @@ export default function ProviderRegisterScreen() {
       setPaymentLoading(true);
       setPlatformPayment(await apiGetProviderRegistrationPayment(serverUrl.trim()));
     } catch (error: any) {
-      Alert.alert('Payment details unavailable', error?.response?.data?.error || error?.message || 'Platform payment details are not configured.');
+      Alert.alert('Payment details unavailable', getApiErrorMessage(error, 'Platform payment details are not configured.'));
     } finally {
       setPaymentLoading(false);
     }
@@ -77,7 +77,7 @@ export default function ProviderRegisterScreen() {
       const result = await apiRegisterProvider(serverUrl.trim(), { company_name: companyName.trim(), email: email.trim(), password, phone: phone.trim(), address: address.trim(), country: country.trim(), state: state.trim(), city: city.trim(), payment_phone: paymentPhone.trim(), bank_name: bankName.trim(), bank_account_name: bankAccountName.trim(), bank_account_number: bankAccountNumber.trim(), payment_instructions: paymentInstructions.trim(), registration_transfer_reference: registrationTransferReference.trim(), registration_receipt_base64: registrationReceiptBase64, registration_receipt_filename: registrationReceiptFilename });
       Alert.alert('Registration submitted', `${result.company_name} is pending platform approval. Save this registration token if you need to check status:\n\n${result.registration_token}`, [{ text: 'Back to Sign In', onPress: () => router.back() }]);
     } catch (error: any) {
-      Alert.alert('Registration failed', error?.response?.data?.error || error?.message || 'Unable to submit registration.');
+      Alert.alert('Registration failed', getApiErrorMessage(error, 'Unable to submit registration.'));
     } finally {
       setBusy(false);
     }

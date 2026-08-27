@@ -1,12 +1,12 @@
 import { Image, StyleSheet, View } from 'react-native';
 
-const KING_OF_EXPRESS_LOGO = require('../../assets/images/king-of-express-logo.png');
+const AOK_LOGO = require('../../assets/images/aok-logo.png');
 
 export function KingOfExpressBrand({ width = 220, compact = false }: { width?: number; compact?: boolean }) {
   const height = width * 0.545;
   return (
     <View style={[styles.panel, compact && styles.compact]}>
-      <Image source={KING_OF_EXPRESS_LOGO} resizeMode="contain" style={{ width, height }} />
+      <Image source={AOK_LOGO} resizeMode="contain" style={{ width, height }} />
     </View>
   );
 }

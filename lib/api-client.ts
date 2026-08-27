@@ -178,6 +178,27 @@ export function resetApiClient(apiBaseUrl: string) {
   return _client;
 }
 
+export function getApiErrorMessage(error: unknown, fallback = 'Unable to complete the request.'): string {
+  if (typeof error === 'string' && error.trim()) return error;
+  if (error instanceof Error && error.message.trim()) return error.message;
+  if (!error || typeof error !== 'object') return fallback;
+
+  const root = error as Record<string, unknown>;
+  const response = root.response as Record<string, unknown> | undefined;
+  const data = response?.data as Record<string, unknown> | undefined;
+  const candidates = [data?.error, data?.message, root.message, root.error, root.detail];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate;
+    if (candidate && typeof candidate === 'object') {
+      const nested = candidate as Record<string, unknown>;
+      for (const key of ['message', 'detail', 'error', 'name']) {
+        if (typeof nested[key] === 'string' && (nested[key] as string).trim()) return nested[key] as string;
+      }
+    }
+  }
+  return fallback;
+}
+
 // ─── Auth API ─────────────────────────────────────────────────────────────────
 
 export async function apiLogin(serverUrl: string, payload: LoginRequest): Promise<TokenResponse> {
