@@ -7,6 +7,7 @@ import { useColors } from "@/hooks/use-colors";
 import { useQuery } from '@tanstack/react-query';
 import { apiListNotifications } from '@/lib/api-client';
 import { useAuthContext } from '@/lib/auth-context';
+import { APP_ROLE } from '@/lib/app-role';
 
 export default function TabLayout() {
   const colors = useColors();
@@ -49,7 +50,7 @@ export default function TabLayout() {
         name="scanner"
         options={{
           title: "Scanner",
-          href: user?.is_customer || user?.is_provider_admin ? null : undefined,
+          href: APP_ROLE === 'courier' && !user?.is_customer && !user?.is_provider_admin ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="qrcode.viewfinder" color={color} />,
         }}
       />
@@ -64,7 +65,7 @@ export default function TabLayout() {
         name="pickup"
         options={{
           title: "Pickup",
-          href: user?.is_provider_admin ? null : undefined,
+          href: APP_ROLE === 'customer' && user?.is_customer ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="plus.circle.fill" color={color} />,
         }}
       />
@@ -80,15 +81,23 @@ export default function TabLayout() {
         name="wallet"
         options={{
           title: "Wallet",
-          href: user?.is_customer ? undefined : null,
+          href: APP_ROLE === 'customer' && user?.is_customer ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="courier-route"
+        options={{
+          title: "Route",
+          href: APP_ROLE === 'courier' && !user?.is_customer && !user?.is_provider_admin ? undefined : null,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="map.fill" color={color} />,
         }}
       />
       <Tabs.Screen
         name="deliveries"
         options={{
           title: "Deliveries",
-          href: user?.is_customer || user?.is_provider_admin ? null : undefined,
+          href: APP_ROLE === 'courier' && !user?.is_customer && !user?.is_provider_admin ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="shippingbox.fill" color={color} />,
         }}
       />

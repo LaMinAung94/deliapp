@@ -26,21 +26,34 @@ const bundleId =
 const timestamp = bundleId.split(".").pop()?.replace(/^t/, "") ?? "";
 const schemeFromBundleId = `manus${timestamp}`;
 
+const buildRole = process.env.EXPO_PUBLIC_APP_ROLE || process.env.APP_ROLE || "courier";
+const roleConfig = {
+  customer: { name: "AOK Customer", slug: "aok-customer", suffix: "customer" },
+  courier: { name: "AOK Courier", slug: "aok-courier", suffix: "courier" },
+  provider: { name: "AOK Provider", slug: "aok-provider", suffix: "provider" },
+} as const;
+const selectedRole = roleConfig[buildRole as keyof typeof roleConfig] || roleConfig.courier;
+
+const roleScheme = `${schemeFromBundleId}${selectedRole.suffix}`;
+
 const env = {
+  // Shared codebase; each build exposes only one operational role.
+  appRole: (buildRole in roleConfig ? buildRole : "courier") as keyof typeof roleConfig,
   // App branding - update these values directly (do not use env vars)
-  appName: "AOK Logistics",
-  appSlug: "aok-logistics",
+  appName: selectedRole.name,
+  appSlug: selectedRole.slug,
   // S3 URL of the app logo - set this to the URL returned by generate_image when creating custom logo
   // Leave empty to use the default icon from assets/images/icon.png
   logoUrl: "./assets/images/aok-logo.png",
-  scheme: schemeFromBundleId,
-  iosBundleId: bundleId,
-  androidPackage: bundleId,
+  scheme: roleScheme,
+  iosBundleId: `${bundleId}.${selectedRole.suffix}`,
+  androidPackage: `${bundleId}.${selectedRole.suffix}`,
 };
 
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
+  extra: { appRole: env.appRole },
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/images/aok-icon.png",

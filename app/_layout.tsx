@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ThemeProvider, useThemeContext } from '@/lib/theme-provider';
 import { AuthProvider, useAuthContext } from '@/lib/auth-context';
+import { userCanUseBuild } from '@/lib/app-role';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -19,19 +20,23 @@ const queryClient = new QueryClient({
 });
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuthContext();
+  const { isAuthenticated, isLoading, user } = useAuthContext();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     if (isLoading) return;
-    const inAuthGroup = ['login', 'provider-register'].includes((segments as string[])[0] || '');
+    const firstSegment = (segments as string[])[0] || '';
+    const inAuthGroup = ['login', 'provider-register'].includes(firstSegment);
+    const inRoleDenied = firstSegment === 'role-denied';
     if (!isAuthenticated && !inAuthGroup) {
       router.replace('/login' as never);
-    } else if (isAuthenticated && inAuthGroup) {
+    } else if (isAuthenticated && user && !userCanUseBuild(user) && !inRoleDenied) {
+      router.replace('/role-denied' as never);
+    } else if (isAuthenticated && userCanUseBuild(user) && (inAuthGroup || inRoleDenied)) {
       router.replace('/' as never);
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, user, segments]);
 
   return <>{children}</>;
 }
@@ -45,6 +50,7 @@ function RootLayoutInner() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="login" />
           <Stack.Screen name="provider-register" />
+          <Stack.Screen name="role-denied" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="waybill/[id]" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="delivery/[id]" options={{ presentation: 'modal', headerShown: false }} />

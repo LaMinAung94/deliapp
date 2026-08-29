@@ -1,0 +1,22 @@
+{
+  "build": {
+    "customer": {
+      "distribution": "internal",
+      "env": {
+        "APP_ROLE": "customer"
+      }
+    },
+    "courier": {
+      "distribution": "internal",
+      "env": {
+        "APP_ROLE": "courier"
+      }
+    },
+    "provider": {
+      "distribution": "internal",
+      "env": {
+        "APP_ROLE": "provider"
+      }
+    }
+  }
+}
