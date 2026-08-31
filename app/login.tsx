@@ -135,9 +135,6 @@ export default function LoginScreen() {
               <Text style={styles.loginButtonText}>Sign In</Text>
             )}
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push('/provider-register' as never)} style={{ alignItems: 'center', paddingVertical: 8 }}>
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>Register as a Logistics Provider</Text>
-          </TouchableOpacity>
         </View>
 
         <Text style={[styles.footer, { color: colors.muted }]}>AOK Logistics · Logistics Management v1.0.0</Text>

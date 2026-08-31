@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ThemeProvider, useThemeContext } from '@/lib/theme-provider';
 import { AuthProvider, useAuthContext } from '@/lib/auth-context';
-import { userCanUseBuild } from '@/lib/app-role';
+import { APP_ROLE, userCanUseBuild } from '@/lib/app-role';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,9 +27,12 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoading) return;
     const firstSegment = (segments as string[])[0] || '';
-    const inAuthGroup = ['login', 'provider-register'].includes(firstSegment);
+    const providerRegistrationAllowed = APP_ROLE === 'provider';
+    const inAuthGroup = firstSegment === 'login' || (firstSegment === 'provider-register' && providerRegistrationAllowed);
     const inRoleDenied = firstSegment === 'role-denied';
-    if (!isAuthenticated && !inAuthGroup) {
+    if (firstSegment === 'provider-register' && !providerRegistrationAllowed) {
+      router.replace('/login' as never);
+    } else if (!isAuthenticated && !inAuthGroup) {
       router.replace('/login' as never);
     } else if (isAuthenticated && user && !userCanUseBuild(user) && !inRoleDenied) {
       router.replace('/role-denied' as never);
