@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
 import { useColors } from '@/hooks/use-colors';
-import { apiCreateWalletTopup, apiGetMmQr, apiGetWallet, apiListProviders, apiListWalletTopups } from '@/lib/api-client';
+import { apiCreateWalletTopup, apiGetMmQr, apiGetWallet, apiListProviders, apiListWalletTopups, getApiErrorMessage } from '@/lib/api-client';
 import { useAuthContext } from '@/lib/auth-context';
 
 export default function WalletScreen() {
@@ -57,7 +57,8 @@ export default function WalletScreen() {
       queryClient.invalidateQueries({ queryKey: ['wallet-topups'] });
       Alert.alert('Submitted', 'Your payment receipt was sent for backoffice approval.');
     },
-    onError: (error: any) => Alert.alert('Top-up failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to submit top-up.'),
+    onError: (error: unknown) => Alert.alert('Top-up failed', getApiErrorMessage(error, 'Unable to submit top-up.')),
+
   });
 
   if (user && !user.is_customer) return <Redirect href="/(tabs)" />;

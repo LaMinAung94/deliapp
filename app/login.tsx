@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 import { useColors } from '@/hooks/use-colors';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
 import { getApiErrorMessage } from '@/lib/api-client';
+import { APP_ROLE } from '@/lib/app-role';
 
 export default function LoginScreen() {
   const { login } = useAuthContext();
@@ -135,6 +136,9 @@ export default function LoginScreen() {
               <Text style={styles.loginButtonText}>Sign In</Text>
             )}
           </TouchableOpacity>
+          {APP_ROLE === 'provider' && <TouchableOpacity onPress={() => router.push('/provider-register' as never)} style={{ alignItems: 'center', paddingVertical: 8 }}>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>Register as a Logistics Provider</Text>
+          </TouchableOpacity>}
         </View>
 
         <Text style={[styles.footer, { color: colors.muted }]}>AOK Logistics · Logistics Management v1.0.0</Text>
