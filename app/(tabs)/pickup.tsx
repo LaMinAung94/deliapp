@@ -127,7 +127,6 @@ function CustomerPickupForm() {
   const { companyId } = useLocalSearchParams<{ companyId?: string }>();
   const { user } = useAuthContext();
   const providers = useQuery({ queryKey: ['providers'], queryFn: apiListProviders });
-  const registeredProviderId = user?.registered_logistics_company?.id;
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
   const [contactName, setContactName] = useState('');
@@ -140,10 +139,9 @@ function CustomerPickupForm() {
   const selectedProvider: ProviderSummary | undefined = providers.data?.find((provider) => provider.id === selectedCompanyId);
   const defaultsApplied = useRef(false);
   useEffect(() => {
-    if (registeredProviderId) setSelectedCompanyId(registeredProviderId);
-    else if (!selectedCompanyId && companyId) setSelectedCompanyId(Number(companyId));
+    if (!selectedCompanyId && companyId) setSelectedCompanyId(Number(companyId));
     else if (!selectedCompanyId && providers.data?.[0]) setSelectedCompanyId(providers.data[0].id);
-  }, [companyId, providers.data, registeredProviderId, selectedCompanyId]);
+  }, [companyId, providers.data, selectedCompanyId]);
   useEffect(() => {
     const profile = customerProfile.data;
     if (!profile || defaultsApplied.current) return;
@@ -204,7 +202,7 @@ function CustomerPickupForm() {
     if (preparedItems.some((item) => item.service_cod && !codAllowed)) return Alert.alert('COD unavailable', 'COD requires the configured Sender payment and Postpaid payment type.');
     if (preparedItems.some((item) => item.service_cod && item.cod <= 0)) return Alert.alert('COD amount', 'Enter a COD amount greater than zero for every COD waybill.');
     const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_country_id || !item.receiver_township_id)));
-    if (missing) return Alert.alert('Missing waybill information', 'Search the receiver by mobile/mobile2/phone, or complete name, NRC, both address lines, active country, township, receiver city, weight, service type, and package description.');
+    if (missing) return Alert.alert('Missing waybill information', 'Complete receiver name, phone, NRC, both address lines, active country, township, receiver city, weight, service type, and package description.');
     createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, requested_date: requestedDate, service_cod: preparedItems[0].service_cod, cod: preparedItems[0].cod, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, service_type_id: preparedItems[0].service_type_id, payment_by_id: preparedItems[0].payment_by_id, payment_type_id: preparedItems[0].payment_type_id, items: preparedItems });
   };
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
@@ -233,10 +231,13 @@ function CustomerPickupForm() {
           <View>
             <Text style={[styles.headerTitle, { color: colors.foreground }]}>Request a Pickup</Text>
             <Text style={[styles.subtitle, { color: colors.muted }]}>Choose a logistics company and submit one or more waybills for a single pickup.</Text>
+            <Text style={[styles.label, { color: colors.muted }]}>LOGISTICS COMPANY</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} onPress={() => { setSelectedCompanyId(provider.id); setPickupCityId(undefined); setPricePreview(null); }} style={[styles.chip, { borderColor: provider.id === selectedCompanyId ? colors.primary : colors.border, backgroundColor: provider.id === selectedCompanyId ? colors.primary : colors.surface }]}><Text style={{ color: provider.id === selectedCompanyId ? '#fff' : colors.foreground, fontSize: 13, fontWeight: '600' }}>{provider.name}</Text></TouchableOpacity>)}
+            </ScrollView>
             <View style={[styles.lockedProvider, { borderColor: colors.primary, backgroundColor: colors.background }]}>
-              <Text style={[styles.label, { color: colors.muted }]}>Registered Logistics Company</Text>
-              <Text style={{ color: colors.foreground, fontWeight: '800' }}>{selectedProvider?.name ?? user?.registered_logistics_company?.name ?? 'No active provider assigned'}</Text>
-              <Text style={[styles.lockedHint, { color: colors.muted }]}>Your account can request pickups only from its registered provider.</Text>
+              <Text style={{ color: colors.foreground, fontWeight: '800' }}>{selectedProvider?.name ?? 'No active provider available'}</Text>
+              <Text style={[styles.lockedHint, { color: colors.muted }]}>Pickup pricing, wallet, and configuration use the selected provider.</Text>
             </View>
             {selectedProvider && <Text style={[styles.balanceHint, { color: colors.muted }]}>Prepaid balance: {formatMoney(selectedProvider.wallet_balance)} {selectedProvider.currency ?? 'MMK'} · Pickup fee: {items.length >= safeThreshold(selectedProvider.free_waybill_threshold) ? 'Free' : `${formatMoney(selectedProvider.pickup_charge)} ${selectedProvider.currency ?? 'MMK'}`}</Text>}
             <Text style={[styles.paymentHint, { color: colors.foreground }]}>Default Payment By: {paymentOptions.data?.default_payment_by_id?.name ?? (paymentOptions.isLoading ? 'Loading…' : 'Not configured')}</Text>

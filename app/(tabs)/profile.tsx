@@ -11,7 +11,6 @@ import * as Haptics from 'expo-haptics';
 import { ScreenContainer } from '@/components/screen-container';
 import { useAuthContext } from '@/lib/auth-context';
 import { useColors } from '@/hooks/use-colors';
-import { useRouter } from 'expo-router';
 
 interface InfoRowProps {
   label: string;
@@ -32,7 +31,6 @@ function InfoRow({ label, value, colors, last }: InfoRowProps) {
 export default function ProfileScreen() {
   const { user, serverUrl, logout } = useAuthContext();
   const colors = useColors();
-  const router = useRouter();
 
   const handleLogout = () => {
     Alert.alert(
@@ -88,14 +86,6 @@ export default function ProfileScreen() {
             <InfoRow label="Server URL" value={serverUrl || '—'} colors={colors} last />
           </View>
         </View>
-
-        {user?.is_provider_admin ? (
-          <View style={styles.section}>
-            <TouchableOpacity style={[styles.providerButton, { backgroundColor: colors.primary }]} onPress={() => router.push('/provider-admin' as never)}>
-              <Text style={styles.providerButtonText}>Open Provider Operations</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.muted }]}>APP</Text>

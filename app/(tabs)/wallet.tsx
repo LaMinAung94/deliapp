@@ -23,9 +23,7 @@ export default function WalletScreen() {
   const [transferReference, setTransferReference] = useState('');
   const [receiptBase64, setReceiptBase64] = useState<string>();
   const [receiptFilename, setReceiptFilename] = useState<string>();
-  const registeredProviderId = user?.registered_logistics_company?.id;
-
-  const selected = registeredProviderId ?? selectedCompanyId ?? providers.data?.[0]?.id;
+  const selected = selectedCompanyId ?? providers.data?.[0]?.id;
   const selectedProvider = providers.data?.find((provider) => provider.id === selected);
   const wallet = useQuery({ queryKey: ['wallet', selected], queryFn: () => apiGetWallet(selected!), enabled: !!selected });
   const qr = useQuery({ queryKey: ['mm-qr', selected], queryFn: () => apiGetMmQr(selected!), enabled: !!selected && showQr });
@@ -87,10 +85,13 @@ export default function WalletScreen() {
         <Text style={[styles.title, { color: colors.foreground }]}>Prepaid Wallet</Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>Choose a provider, check your balance, and add funds when needed.</Text>
 
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>REGISTERED LOGISTICS COMPANY</Text>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>LOGISTICS COMPANY</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} onPress={() => { setSelectedCompanyId(provider.id); setShowQr(false); setShowTopupForm(false); }} style={[styles.chip, { borderColor: provider.id === selected ? colors.primary : colors.border, backgroundColor: provider.id === selected ? colors.primary : colors.surface }]}><Text style={[styles.chipText, { color: provider.id === selected ? '#fff' : colors.foreground }]}>{provider.name}</Text></TouchableOpacity>)}
+        </ScrollView>
         <View style={[styles.lockedProvider, { borderColor: colors.primary, backgroundColor: colors.surface }]}>
           <Text style={[styles.lockedProviderName, { color: colors.foreground }]}>{selectedProvider.name}</Text>
-          <Text style={[styles.lockedProviderHint, { color: colors.muted }]}>Your wallet and payment information are restricted to your registered provider.</Text>
+          <Text style={[styles.lockedProviderHint, { color: colors.muted }]}>Wallet, top-up, and pickup are scoped to the selected provider.</Text>
         </View>
 
         <View style={[styles.balanceCard, { backgroundColor: colors.primary }]}>

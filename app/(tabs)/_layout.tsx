@@ -86,6 +86,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="provider-topup"
+        options={{
+          title: "Top-up",
+          href: APP_ROLE === 'provider' && user?.is_provider_admin ? undefined : null,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="courier-route"
         options={{
           title: "Route",
