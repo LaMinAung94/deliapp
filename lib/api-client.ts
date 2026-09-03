@@ -30,6 +30,7 @@ import type {
   PickupPricePreview,
   PaymentOptions,
   ProviderDashboard,
+  ProviderWaybill,
   ProviderAccountSummary,
   ProviderRegistrationResponse,
   ProviderTopup,
@@ -269,6 +270,30 @@ export async function apiProviderTopup(payload: { amount: number; transfer_refer
 export async function apiProviderConfig(key: string): Promise<ProviderConfigItem[]> {
   const client = await getApiClient();
   const res = await client.get<{ success: boolean; data: ProviderConfigItem[] }>(`/provider/config/${key}`);
+  return res.data.data;
+}
+
+export async function apiProviderWalletTopups(state = 'pending'): Promise<ProviderTopup[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderTopup[] }>('/provider/wallet-topups', { params: { state } });
+  return res.data.data;
+}
+
+export async function apiApproveProviderCustomerTopup(id: number): Promise<{ id: number; state: string }> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: { id: number; state: string } }>(`/provider/wallet-topups/${id}/approve`);
+  return res.data.data;
+}
+
+export async function apiRejectProviderCustomerTopup(id: number, reason?: string): Promise<{ id: number; state: string }> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: { id: number; state: string } }>(`/provider/wallet-topups/${id}/reject`, { reason });
+  return res.data.data;
+}
+
+export async function apiProviderWaybills(): Promise<ProviderWaybill[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderWaybill[] }>('/provider/waybills');
   return res.data.data;
 }
 

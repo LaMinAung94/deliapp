@@ -398,9 +398,30 @@ export interface ProviderTopup {
   id: number;
   name: string;
   state: 'pending' | 'approved' | 'rejected';
+  company_id?: number;
+  customer_id?: M2ORef;
   amount: number;
+  currency?: string;
+  transfer_reference?: string;
   receipt_image_url?: string;
   receipt_filename?: string;
+  submitted_at?: string;
+  approved_at?: string;
+  rejected_reason?: string;
+}
+
+export interface ProviderWaybill {
+  id: number;
+  name: string;
+  state?: string;
+  from_city?: string;
+  to_city?: string;
+  sender?: string;
+  weight?: number;
+  price?: number;
+  currency?: string;
+  service_charges?: number;
+  waybill_date?: string;
 }
 
 export interface ProviderConfigItem {

@@ -88,9 +88,25 @@ export default function TabLayout() {
       <Tabs.Screen
         name="provider-topup"
         options={{
-          title: "Top-up",
+          title: "Top-ups",
           href: APP_ROLE === 'provider' && user?.is_provider_admin ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="provider-customers"
+        options={{
+          title: "Customers",
+          href: APP_ROLE === 'provider' && user?.is_provider_admin ? undefined : null,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.2.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="provider-waybills"
+        options={{
+          title: "Waybills",
+          href: APP_ROLE === 'provider' && user?.is_provider_admin ? undefined : null,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.text.fill" color={color} />,
         }}
       />
       <Tabs.Screen
