@@ -505,6 +505,8 @@ export interface DeliveryMessage {
 // ─── Customer ─────────────────────────────────────────────────────────────────
 
 export interface Customer {
+  wallet_balance?: number;
+  wallet_currency?: string;
   id: number;
   name: string;
   email?: string;

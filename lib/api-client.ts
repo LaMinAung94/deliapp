@@ -272,6 +272,12 @@ export async function apiProviderConfig(key: string): Promise<ProviderConfigItem
   return res.data.data;
 }
 
+export async function apiImportProviderConfig(configKey: string, rows: Record<string, unknown>[]): Promise<{ config_key: string; imported: number }> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: { config_key: string; imported: number } }>('/provider/config/import', { config_key: configKey, rows });
+  return res.data.data;
+}
+
 export async function apiSaveProviderConfig(key: string, payload: Record<string, unknown>): Promise<ProviderConfigItem> {
   const client = await getApiClient();
   const res = await client.post<{ success: boolean; data: ProviderConfigItem }>(`/provider/config/${key}`, payload);
