@@ -28,6 +28,7 @@ const schemeFromBundleId = `manus${timestamp}`;
 
 const buildRole = process.env.EXPO_PUBLIC_APP_ROLE || process.env.APP_ROLE || "courier";
 const roleConfig = {
+  public_buyer: { name: "AOK Public Buyer", slug: "aok-public-buyer", suffix: "public-buyer" },
   customer: { name: "AOK Customer", slug: "aok-customer", suffix: "customer" },
   courier: { name: "AOK Courier", slug: "aok-courier", suffix: "courier" },
   provider: { name: "AOK Provider", slug: "aok-provider", suffix: "provider" },

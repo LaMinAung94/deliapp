@@ -73,7 +73,7 @@ export default function TabLayout() {
         name="marketplace"
         options={{
           title: "Shop",
-          href: APP_ROLE === 'customer' && user?.is_customer ? undefined : null,
+          href: (APP_ROLE === 'customer' || APP_ROLE === 'public_buyer') && user?.is_customer ? undefined : null,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="bag.fill" color={color} />,
         }}
       />
