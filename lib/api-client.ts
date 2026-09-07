@@ -35,6 +35,10 @@ import type {
   ProviderRegistrationResponse,
   ProviderTopup,
   ProviderConfigItem,
+  MarketplaceShop,
+  MarketplaceProduct,
+  MarketplaceOrder,
+  MarketplaceAccess,
 } from '@/shared/types';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
@@ -565,3 +569,18 @@ export async function apiListCustomers(params?: { page?: number; limit?: number;
   const res = await client.get<PaginatedResponse<Customer>>('/customers', { params });
   return res.data;
 }
+
+// ─── Marketplace API ─────────────────────────────────────────────────────────
+export async function apiPublicRegister(payload: { name: string; email: string; password: string; phone?: string; address?: string; latitude?: number; longitude?: number }) {
+  const rootUrl = ((await tokenStorage.getBaseUrl()) || '').replace(/\/api\/v1\/?$/, '');
+  const res = await axios.post<{ success: boolean; data: unknown }>(`${rootUrl}/api/v1/public/register`, payload);
+  return res.data.data;
+}
+export async function apiListMarketplaceShops(): Promise<MarketplaceShop[]> { const c = await getApiClient(); const r = await c.get<{ success: boolean; data: MarketplaceShop[] }>('/marketplace/shops'); return r.data.data; }
+export async function apiListMarketplaceProducts(shopId: number): Promise<MarketplaceProduct[]> { const c = await getApiClient(); const r = await c.get<{ success: boolean; data: MarketplaceProduct[] }>(`/marketplace/shops/${shopId}/products`); return r.data.data; }
+export async function apiListMarketplaceOrders(forShop = false): Promise<MarketplaceOrder[]> { const c = await getApiClient(); const r = await c.get<{ success: boolean; data: MarketplaceOrder[] }>('/marketplace/orders', { params: forShop ? { for_shop: '1' } : undefined }); return r.data.data; }
+export async function apiCreateMarketplaceOrder(payload: { shop_id: number; items: Array<{ product_id: number; quantity: number }>; note?: string }): Promise<MarketplaceOrder> { const c = await getApiClient(); const r = await c.post<{ success: boolean; data: MarketplaceOrder }>('/marketplace/orders', payload); return r.data.data; }
+export async function apiAcceptMarketplaceOrder(id: number): Promise<MarketplaceOrder> { const c = await getApiClient(); const r = await c.post<{ success: boolean; data: MarketplaceOrder }>(`/marketplace/orders/${id}/accept`); return r.data.data; }
+export async function apiRequestMarketplacePickup(id: number): Promise<MarketplaceOrder> { const c = await getApiClient(); const r = await c.post<{ success: boolean; data: MarketplaceOrder }>(`/marketplace/orders/${id}/pickup`); return r.data.data; }
+export async function apiListMarketplaceAccess(): Promise<MarketplaceAccess[]> { const c = await getApiClient(); const r = await c.get<{ success: boolean; data: MarketplaceAccess[] }>('/customer/marketplace/access'); return r.data.data; }
+export async function apiSubmitMarketplaceFee(payload: { company_id: number; amount: number; transfer_reference: string; receipt_base64: string; receipt_filename?: string }): Promise<MarketplaceAccess> { const c = await getApiClient(); const r = await c.post<{ success: boolean; data: MarketplaceAccess }>('/customer/marketplace/access', payload); return r.data.data; }

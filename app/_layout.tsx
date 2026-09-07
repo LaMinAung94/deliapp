@@ -28,7 +28,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     if (isLoading) return;
     const firstSegment = (segments as string[])[0] || '';
     const providerRegistrationAllowed = APP_ROLE === 'provider';
-    const inAuthGroup = firstSegment === 'login' || (firstSegment === 'provider-register' && providerRegistrationAllowed);
+    const inAuthGroup = firstSegment === 'login' || firstSegment === 'public-register' || (firstSegment === 'provider-register' && providerRegistrationAllowed);
     const inRoleDenied = firstSegment === 'role-denied';
     if (firstSegment === 'provider-register' && !providerRegistrationAllowed) {
       router.replace('/login' as never);
@@ -52,6 +52,7 @@ function RootLayoutInner() {
       <AuthGuard>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="login" />
+          <Stack.Screen name="public-register" />
           <Stack.Screen name="provider-register" />
           <Stack.Screen name="role-denied" />
           <Stack.Screen name="(tabs)" />

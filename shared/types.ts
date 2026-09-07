@@ -534,3 +534,10 @@ export interface Customer {
   phone?: string;
   is_company?: boolean;
 }
+
+// ─── Marketplace ──────────────────────────────────────────────────────────────
+export interface MarketplaceShop { id: number; name: string; customer_id: number; phone?: string; address: string; latitude: number; longitude: number; description?: string; product_count: number; image_url?: string | null; }
+export interface MarketplaceProduct { id: number; name: string; shop_id: number; shop_name: string; provider_id: number; provider_name: string; description?: string; image_url?: string | null; regular_price: number; price: number; price_kind: 'regular' | 'contract'; stock_qty: number; currency: string; }
+export interface MarketplaceOrderLine { id: number; product_id: number; product_name: string; quantity: number; unit_price: number; subtotal: number; price_kind: string; }
+export interface MarketplaceOrder { id: number; name: string; buyer_id: number; buyer_name: string; shop_id: number; shop_name: string; provider_id: number; state: 'pending' | 'accepted' | 'pickup_requested' | 'completed' | 'cancelled'; total_amount: number; currency: string; accepted_at?: string | null; editable: boolean; lines: MarketplaceOrderLine[]; }
+export interface MarketplaceAccess { id: number; company_id: number; company_name: string; month_reference: string; amount: number; currency: string; state: 'pending' | 'approved' | 'rejected'; transfer_reference: string; }

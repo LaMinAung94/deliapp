@@ -139,6 +139,9 @@ export default function LoginScreen() {
           {APP_ROLE === 'provider' && <TouchableOpacity onPress={() => router.push('/provider-register' as never)} style={{ alignItems: 'center', paddingVertical: 8 }}>
             <Text style={{ color: colors.primary, fontWeight: '700' }}>Register as a Logistics Provider</Text>
           </TouchableOpacity>}
+          <TouchableOpacity onPress={() => router.push('/public-register' as never)} style={{ alignItems: 'center', paddingVertical: 8 }}>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>Register as a Public Buyer</Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={[styles.footer, { color: colors.muted }]}>AOK Logistics · Logistics Management v1.0.0</Text>
