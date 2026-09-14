@@ -15,7 +15,7 @@ export default function RoleDeniedScreen() {
         <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '800', letterSpacing: 1 }}>AOK LOGISTICS</Text>
         <Text style={{ color: colors.foreground, fontSize: 28, fontWeight: '800' }}>This account cannot use this app</Text>
         <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22 }}>
-          You are signed in to an account that does not have access to the {APP_ROLE_LABEL[APP_ROLE]} build. Please sign out and use the correct AOK app for your role.
+          {APP_ROLE === 'all' ? 'Your account is not enabled for any operational role yet.' : `You are signed in to an account that does not have access to the ${APP_ROLE_LABEL[APP_ROLE]} build.`} Please contact the platform administrator or sign out and use another account.
         </Text>
         <TouchableOpacity onPress={async () => { await logout(); router.replace('/login'); }} style={{ backgroundColor: colors.primary, padding: 15, borderRadius: 12, alignItems: 'center', marginTop: 10 }}>
           <Text style={{ color: '#fff', fontWeight: '800' }}>Sign out</Text>

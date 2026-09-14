@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
 import { WaybillCard } from '@/components/ui/waybill-card';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
+import { RoleSwitcher } from '@/components/ui/role-switcher';
 import { useColors } from '@/hooks/use-colors';
 import { apiGetCustomerDashboard, apiListPickupRequests, apiListWalletTopups, apiListWaybills } from '@/lib/api-client';
 import type { ProviderSummary, Waybill } from '@/shared/types';
@@ -39,6 +40,7 @@ export function CustomerDashboard() {
       <ScrollView refreshControl={<RefreshControl refreshing={dashboard.isFetching || waybills.isFetching} onRefresh={refresh} tintColor={colors.primary} />} contentContainerStyle={styles.content}>
         <View style={[styles.brandPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}><KingOfExpressBrand width={220} compact /></View>
         <View style={[styles.hero, { backgroundColor: colors.primary }]}><Text style={styles.heroEyebrow}>AOK LOGISTICS</Text><Text style={styles.heroTitle}>Your logistics, in one place</Text><Text style={styles.heroText}>Choose a logistics company, request pickup, and track every waybill.</Text></View>
+        <View style={{ marginHorizontal: 16 }}><RoleSwitcher /></View>
 
         <View style={styles.sectionHeader}><Text style={[styles.sectionTitle, { color: colors.foreground }]}>YOUR WAYBILL STATUS</Text><TouchableOpacity onPress={() => router.push('/(tabs)/waybills' as never)}><Text style={{ color: colors.primary, fontWeight: '700' }}>View all</Text></TouchableOpacity></View>
         <View style={styles.statusGrid}>

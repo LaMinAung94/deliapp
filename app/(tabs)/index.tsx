@@ -17,6 +17,7 @@ import { DeliveryCard } from '@/components/ui/delivery-card';
 import { CustomerDashboard } from '@/components/customer-dashboard';
 import { ProviderDashboard } from '@/components/provider-dashboard';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
+import { RoleSwitcher } from '@/components/ui/role-switcher';
 import { useAuthContext } from '@/lib/auth-context';
 import { apiGetCourierMonthlySummary, apiListWaybills, apiListDeliveries } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
@@ -118,6 +119,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.body}>
+          <RoleSwitcher />
           {/* Stats Row */}
           <View style={styles.statsRow}>
             <StatCard label="Total Waybills" value={totalWaybills} color={colors.primary} />

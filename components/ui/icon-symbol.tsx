@@ -14,6 +14,7 @@ const MAPPING = {
   "shippingbox.fill": "local-shipping",
   'person.fill': 'person',
   'creditcard.fill': 'account-balance-wallet',
+  'bag.fill': 'shopping-bag',
   // Navigation
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",

@@ -30,6 +30,10 @@ export interface UserProfile {
   role?: string;
   avatar?: string;
   registered_logistics_company?: M2ORef;
+  marketplace_role?: 'buyer' | 'customer';
+  marketplace_access?: boolean;
+  marketplace_access_state?: 'pending' | 'approved' | 'rejected' | 'unpaid';
+  profile_image_url?: string | null;
 }
 
 // ─── Pagination ───────────────────────────────────────────────────────────────
@@ -541,3 +545,28 @@ export interface MarketplaceProduct { id: number; name: string; shop_id: number;
 export interface MarketplaceOrderLine { id: number; product_id: number; product_name: string; quantity: number; unit_price: number; subtotal: number; price_kind: string; }
 export interface MarketplaceOrder { id: number; name: string; buyer_id: number; buyer_name: string; shop_id: number; shop_name: string; provider_id: number; state: 'pending' | 'accepted' | 'pickup_requested' | 'completed' | 'cancelled'; total_amount: number; currency: string; accepted_at?: string | null; editable: boolean; lines: MarketplaceOrderLine[]; }
 export interface MarketplaceAccess { id: number; company_id: number; company_name: string; month_reference: string; amount: number; currency: string; state: 'pending' | 'approved' | 'rejected'; transfer_reference: string; }
+export interface MarketplaceStatus {
+  enabled: boolean;
+  platform_company: { id: number; name: string } | null;
+  monthly_fee: number;
+  currency: string;
+  month_reference: string;
+  access_state: 'approved' | 'pending' | 'rejected' | 'unpaid';
+  has_access: boolean;
+  payment_details?: MmQrConfig | null;
+}
+export interface AdminProvider {
+  id: number;
+  name: string;
+  provider_code?: string;
+  provider_approval_state: string;
+  marketplace_enabled: boolean;
+  customer_pickup_enabled: boolean;
+  currency: string;
+  monthly_subscription_fee: number;
+  product_count: number;
+}
+export interface AdminProduct extends MarketplaceProduct {
+  active: boolean;
+  description?: string;
+}

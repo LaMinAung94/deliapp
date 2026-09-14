@@ -3,6 +3,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react
 import { ScreenContainer } from '@/components/screen-container';
 import { StatCard } from '@/components/ui/stat-card';
 import { KingOfExpressBrand } from '@/components/ui/king-of-express-brand';
+import { RoleSwitcher } from '@/components/ui/role-switcher';
 import { apiProviderDashboard } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 
@@ -21,6 +22,7 @@ export function ProviderDashboard() {
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 12 }}>{company.name}</Text>
           <Text style={{ color: 'rgba(255,255,255,0.8)', marginTop: 4 }}>{company.vendor_active ? 'Provider Active' : `Status: ${company.approval_state}`}</Text>
         </View>
+        <View style={{ paddingHorizontal: 16 }}><RoleSwitcher /></View>
         <View style={{ padding: 16, gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}><StatCard label="Customers" value={counts.customers} color={colors.primary} /><StatCard label="Pickups" value={counts.pickups} color="#7C3AED" /></View>
           <View style={{ flexDirection: 'row', gap: 12 }}><StatCard label="Waybills" value={counts.waybills} color="#0891B2" /><StatCard label="Balance" value={`${account.balance.toLocaleString()} ${currency}`} color={account.balance < 0 ? '#DC2626' : '#16A34A'} /></View>

@@ -9,44 +9,29 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ThemeProvider, useThemeContext } from '@/lib/theme-provider';
 import { AuthProvider, useAuthContext } from '@/lib/auth-context';
-import { APP_ROLE, userCanUseBuild } from '@/lib/app-role';
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { retry: 1, staleTime: 30_000 },
-  },
-});
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading, user } = useAuthContext();
+  const { isAuthenticated, isLoading } = useAuthContext();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     if (isLoading) return;
     const firstSegment = (segments as string[])[0] || '';
-    const providerRegistrationAllowed = APP_ROLE === 'provider';
-    const inAuthGroup = firstSegment === 'login' || firstSegment === 'public-register' || (firstSegment === 'provider-register' && providerRegistrationAllowed);
-    const inRoleDenied = firstSegment === 'role-denied';
-    if (firstSegment === 'provider-register' && !providerRegistrationAllowed) {
-      router.replace('/login' as never);
-    } else if (!isAuthenticated && !inAuthGroup) {
-      router.replace('/login' as never);
-    } else if (isAuthenticated && user && !userCanUseBuild(user) && !inRoleDenied) {
-      router.replace('/role-denied' as never);
-    } else if (isAuthenticated && userCanUseBuild(user) && (inAuthGroup || inRoleDenied)) {
-      router.replace('/' as never);
-    }
-  }, [isAuthenticated, isLoading, user, segments]);
+    const inAuthGroup = firstSegment === 'login' || firstSegment === 'public-register' || firstSegment === 'provider-register';
+    if (!isAuthenticated && !inAuthGroup) router.replace('/login' as never);
+    if (isAuthenticated && inAuthGroup) router.replace('/' as never);
+  }, [isAuthenticated, isLoading, segments, router]);
 
   return <>{children}</>;
 }
 
 function RootLayoutInner() {
   const { colorScheme } = useThemeContext();
-
   return (
     <NavThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AuthGuard>
@@ -58,6 +43,7 @@ function RootLayoutInner() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="waybill/[id]" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="delivery/[id]" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="marketplace-order/[id]" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
       </AuthGuard>
@@ -68,20 +54,13 @@ function RootLayoutInner() {
 
 export default function RootLayout() {
   const [loaded] = useFonts({});
-
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
-
+  useEffect(() => { if (loaded) SplashScreen.hideAsync(); }, [loaded]);
   if (!loaded) return null;
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthProvider>
-            <RootLayoutInner />
-          </AuthProvider>
+          <AuthProvider><RootLayoutInner /></AuthProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
