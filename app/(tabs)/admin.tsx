@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { ScreenContainer } from '@/components/screen-container';
 import { useColors } from '@/hooks/use-colors';
 import { useAuthContext } from '@/lib/auth-context';
-import { apiArchiveAdminProduct, apiCreateAdminProduct, apiListAdminProducts, apiListAdminProviders, apiUpdateAdminProduct, apiUpdateAdminProvider, getApiErrorMessage } from '@/lib/api-client';
+import { apiApproveAdminMarketplaceAccess, apiArchiveAdminProduct, apiCreateAdminProduct, apiListAdminMarketplaceAccess, apiListAdminProducts, apiListAdminProviders, apiRejectAdminMarketplaceAccess, apiUpdateAdminProduct, apiUpdateAdminProvider, getApiErrorMessage } from '@/lib/api-client';
 
 export default function AdminScreen() {
   const colors = useColors();
@@ -13,6 +13,7 @@ export default function AdminScreen() {
   const queryClient = useQueryClient();
   const providers = useQuery({ queryKey: ['admin-providers'], queryFn: apiListAdminProviders });
   const products = useQuery({ queryKey: ['admin-products'], queryFn: () => apiListAdminProducts() });
+  const receipts = useQuery({ queryKey: ['admin-marketplace-access', 'pending'], queryFn: () => apiListAdminMarketplaceAccess('pending'), refetchInterval: 30000 });
   const [selectedProvider, setSelectedProvider] = useState<number>();
   const [productName, setProductName] = useState('');
   const [productShopId, setProductShopId] = useState('');
@@ -23,6 +24,7 @@ export default function AdminScreen() {
   const providerMutation = useMutation({ mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) => apiUpdateAdminProvider(id, payload), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-providers'] }), onError: (e) => Alert.alert('Provider update failed', getApiErrorMessage(e)) });
   const productMutation = useMutation({ mutationFn: () => apiCreateAdminProduct({ name: productName.trim(), shop_id: Number(productShopId), provider_id: Number(productProviderId), regular_price: Number(regularPrice), stock_qty: Number(stockQty) }), onSuccess: () => { setProductName(''); setProductShopId(''); setProductProviderId(''); setRegularPrice(''); setStockQty(''); queryClient.invalidateQueries({ queryKey: ['admin-products'] }); Alert.alert('Product created', 'The product is now available for provider/customer pricing configuration.'); }, onError: (e) => Alert.alert('Product creation failed', getApiErrorMessage(e)) });
   const archiveMutation = useMutation({ mutationFn: (id: number) => apiArchiveAdminProduct(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-products'] }), onError: (e) => Alert.alert('Archive failed', getApiErrorMessage(e)) });
+  const receiptMutation = useMutation({ mutationFn: ({ id, action }: { id: number; action: 'approve' | 'reject' }) => action === 'approve' ? apiApproveAdminMarketplaceAccess(id) : apiRejectAdminMarketplaceAccess(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-marketplace-access', 'pending'] }), onError: (e) => Alert.alert('Receipt action failed', getApiErrorMessage(e)) });
 
   if (!user?.is_operator) return <Redirect href="/(tabs)" />;
   const selected = providers.data?.find((item) => item.id === selectedProvider);
@@ -37,6 +39,10 @@ export default function AdminScreen() {
       <Text style={{ color: colors.muted }}>Fee: {provider.monthly_subscription_fee.toLocaleString()} {provider.currency} · approval: {provider.provider_approval_state}</Text>
       <TouchableOpacity style={[styles.outline, { borderColor: colors.primary }]} onPress={() => { setSelectedProvider(provider.id); providerMutation.mutate({ id: provider.id, payload: { marketplace_enabled: !provider.marketplace_enabled } }); }} disabled={providerMutation.isPending}><Text style={{ color: colors.primary, fontWeight: '800' }}>{provider.marketplace_enabled ? 'Disable marketplace' : 'Enable marketplace'}</Text></TouchableOpacity>
     </View>)}
+    <Text style={[styles.section, { color: colors.foreground }]}>Monthly fee receipts awaiting approval</Text>
+    {receipts.isLoading && <ActivityIndicator color={colors.primary} />}
+    {!receipts.isLoading && receipts.data?.length === 0 && <Text style={{ color: colors.muted }}>No pending receipts.</Text>}
+    {receipts.data?.map((receipt) => <View key={receipt.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}><View style={styles.row}><View style={{ flex: 1 }}><Text style={[styles.cardTitle, { color: colors.foreground }]}>{receipt.customer_name || 'Customer'}</Text><Text style={{ color: colors.muted }}>{receipt.month_reference} · {receipt.amount.toLocaleString()} {receipt.currency}</Text><Text style={{ color: colors.muted }}>Transfer: {receipt.transfer_reference}</Text></View><Text style={{ color: '#D97706', fontWeight: '900' }}>PENDING</Text></View>{receipt.receipt_image_url && <Image source={{ uri: receipt.receipt_image_url }} style={styles.receipt} accessibilityLabel="Monthly fee payment receipt" />}<View style={styles.row}><TouchableOpacity style={[styles.smallButton, { backgroundColor: colors.success }]} onPress={() => receiptMutation.mutate({ id: receipt.id, action: 'approve' })} disabled={receiptMutation.isPending}><Text style={styles.smallButtonText}>Approve</Text></TouchableOpacity><TouchableOpacity style={[styles.smallButton, { backgroundColor: colors.error }]} onPress={() => receiptMutation.mutate({ id: receipt.id, action: 'reject' })} disabled={receiptMutation.isPending}><Text style={styles.smallButtonText}>Reject</Text></TouchableOpacity></View></View>)}
     <Text style={[styles.section, { color: colors.foreground }]}>Create marketplace product</Text>
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <TextInput value={productName} onChangeText={setProductName} placeholder="Product name" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]} />
@@ -52,4 +58,4 @@ export default function AdminScreen() {
   </ScrollView></ScreenContainer>;
 }
 
-const styles = StyleSheet.create({ content: { padding: 16, gap: 12, paddingBottom: 48 }, title: { fontSize: 26, fontWeight: '900' }, subtitle: { fontSize: 13, lineHeight: 20 }, section: { fontSize: 20, fontWeight: '900', marginTop: 10 }, card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 9 }, row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, cardTitle: { fontSize: 16, fontWeight: '900' }, outline: { minHeight: 42, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, input: { minHeight: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12 }, primary: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, buttonText: { color: '#fff', fontWeight: '900' }, productRow: { borderWidth: 1, borderRadius: 12, padding: 13, flexDirection: 'row', gap: 10 } });
+const styles = StyleSheet.create({ content: { padding: 16, gap: 12, paddingBottom: 48 }, title: { fontSize: 26, fontWeight: '900' }, subtitle: { fontSize: 13, lineHeight: 20 }, section: { fontSize: 20, fontWeight: '900', marginTop: 10 }, card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 9 }, row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, cardTitle: { fontSize: 16, fontWeight: '900' }, outline: { minHeight: 42, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, input: { minHeight: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12 }, primary: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, buttonText: { color: '#fff', fontWeight: '900' }, productRow: { borderWidth: 1, borderRadius: 12, padding: 13, flexDirection: 'row', gap: 10 }, receipt: { width: '100%', height: 180, borderRadius: 10, resizeMode: 'cover' }, smallButton: { flex: 1, minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, smallButtonText: { color: '#fff', fontWeight: '900' } });

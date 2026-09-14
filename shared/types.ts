@@ -511,6 +511,7 @@ export interface NotificationItem {
   notification_type: 'delivery_completed' | 'pickup' | 'pickup_status' | 'wallet_topup' | 'message' | 'system';
   delivery_id?: M2ORef;
   pickup_request_id?: M2ORef;
+  marketplace_order_id?: M2ORef;
   is_read: boolean;
   created_at?: string;
   read_at?: string;
@@ -544,7 +545,7 @@ export interface MarketplaceShop { id: number; name: string; customer_id: number
 export interface MarketplaceProduct { id: number; name: string; shop_id: number; shop_name: string; provider_id: number; provider_name: string; description?: string; image_url?: string | null; regular_price: number; price: number; price_kind: 'regular' | 'contract'; stock_qty: number; currency: string; }
 export interface MarketplaceOrderLine { id: number; product_id: number; product_name: string; quantity: number; unit_price: number; subtotal: number; price_kind: string; }
 export interface MarketplaceOrder { id: number; name: string; buyer_id: number; buyer_name: string; shop_id: number; shop_name: string; provider_id: number; state: 'pending' | 'accepted' | 'pickup_requested' | 'completed' | 'cancelled'; total_amount: number; currency: string; accepted_at?: string | null; editable: boolean; lines: MarketplaceOrderLine[]; }
-export interface MarketplaceAccess { id: number; company_id: number; company_name: string; month_reference: string; amount: number; currency: string; state: 'pending' | 'approved' | 'rejected'; transfer_reference: string; }
+export interface MarketplaceAccess { id: number; customer_id?: number; customer_name?: string; company_id: number; company_name: string; month_reference: string; amount: number; currency: string; state: 'pending' | 'approved' | 'rejected'; transfer_reference: string; receipt_image_url?: string | null; created_at?: string | null; }
 export interface MarketplaceStatus {
   enabled: boolean;
   platform_company: { id: number; name: string } | null;

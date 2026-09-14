@@ -1,68 +1,24 @@
 import { useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
-import { apiListNotifications, apiMarkNotificationRead } from '@/lib/api-client';
+import { apiAcceptMarketplaceOrder, apiListMarketplaceOrders, apiListNotifications, apiMarkNotificationRead, getApiErrorMessage } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
-import type { NotificationItem } from '@/shared/types';
+import type { MarketplaceOrder, NotificationItem } from '@/shared/types';
 
 export default function NotificationsScreen() {
   const colors = useColors();
   const queryClient = useQueryClient();
-  const { data = [], isLoading, isFetching, refetch } = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => apiListNotifications(false),
-  });
-  const readMutation = useMutation({
-    mutationFn: (id: number) => apiMarkNotificationRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-  });
-  const refresh = useCallback(() => { refetch(); }, [refetch]);
+  const { data = [], isLoading, isFetching, refetch } = useQuery({ queryKey: ['notifications'], queryFn: () => apiListNotifications(false), refetchInterval: 30000 });
+  const incoming = useQuery({ queryKey: ['marketplace-orders', 'incoming'], queryFn: () => apiListMarketplaceOrders(true), refetchInterval: 15000 });
+  const readMutation = useMutation({ mutationFn: (id: number) => apiMarkNotificationRead(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }) });
+  const acceptMutation = useMutation({ mutationFn: (id: number) => apiAcceptMarketplaceOrder(id), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['marketplace-orders', 'incoming'] }); await queryClient.invalidateQueries({ queryKey: ['marketplace-orders'] }); await queryClient.invalidateQueries({ queryKey: ['notifications'] }); Alert.alert('Order accepted', 'The public buyer has been notified.'); }, onError: (error: unknown) => Alert.alert('Accept failed', getApiErrorMessage(error, 'Unable to accept the marketplace order.')) });
+  const refresh = useCallback(() => { refetch(); incoming.refetch(); }, [refetch, incoming]);
 
-  const renderItem = ({ item }: { item: NotificationItem }) => (
-    <TouchableOpacity
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, !item.is_read && { borderLeftColor: colors.primary, borderLeftWidth: 4 }]}
-      onPress={() => !item.is_read && readMutation.mutate(item.id)}
-    >
-      <View style={styles.cardHeader}>
-        <Text style={[styles.title, { color: colors.foreground }]}>{item.title}</Text>
-        <Text style={[styles.date, { color: colors.muted }]}>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text>
-      </View>
-      <Text style={[styles.message, { color: colors.muted }]}>{item.message}</Text>
-      {!item.is_read && <Text style={[styles.unread, { color: colors.primary }]}>Tap to mark as read</Text>}
-    </TouchableOpacity>
-  );
+  const renderItem = ({ item }: { item: NotificationItem }) => <TouchableOpacity style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, !item.is_read && { borderLeftColor: colors.primary, borderLeftWidth: 4 }]} onPress={() => !item.is_read && readMutation.mutate(item.id)}><View style={styles.cardHeader}><Text style={[styles.title, { color: colors.foreground }]}>{item.title}</Text><Text style={[styles.date, { color: colors.muted }]}>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text></View><Text style={[styles.message, { color: colors.muted }]}>{item.message}</Text>{item.marketplace_order_id && <Text style={[styles.orderRef, { color: colors.primary }]}>Marketplace order {item.marketplace_order_id.name}</Text>}{!item.is_read && <Text style={[styles.unread, { color: colors.primary }]}>Tap to mark as read</Text>}</TouchableOpacity>;
+  const renderIncomingOrder = (order: MarketplaceOrder) => <View key={order.id} style={[styles.orderCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}><View style={styles.cardHeader}><View><Text style={[styles.orderTitle, { color: colors.foreground }]}>{order.name}</Text><Text style={{ color: colors.muted }}>{order.buyer_name} · {order.total_amount.toLocaleString()} {order.currency}</Text></View><Text style={{ color: colors.primary, fontWeight: '900' }}>{order.state}</Text></View><Text style={[styles.message, { color: colors.muted }]}>{order.lines.map((line) => `${line.quantity} × ${line.product_name}`).join(', ')}</Text>{order.state === 'pending' && <TouchableOpacity style={[styles.acceptButton, { backgroundColor: colors.primary }]} disabled={acceptMutation.isPending} onPress={() => acceptMutation.mutate(order.id)}><Text style={styles.acceptText}>{acceptMutation.isPending ? 'Accepting…' : 'Accept order'}</Text></TouchableOpacity>}</View>;
 
-  return (
-    <ScreenContainer>
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Notifications</Text>
-        <Text style={[styles.count, { color: colors.muted }]}>{data.length} recent</Text>
-      </View>
-      {isLoading ? <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View> : (
-        <FlatList
-          data={data}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refresh} tintColor={colors.primary} />}
-          ListEmptyComponent={<View style={styles.center}><Text style={{ color: colors.muted }}>No notifications</Text></View>}
-        />
-      )}
-    </ScreenContainer>
-  );
+  return <ScreenContainer><View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}><Text style={[styles.headerTitle, { color: colors.foreground }]}>Notifications</Text><Text style={[styles.count, { color: colors.muted }]}>{data.length} recent</Text></View>{isLoading ? <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View> : <FlatList data={data} keyExtractor={(item) => String(item.id)} renderItem={renderItem} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={isFetching || incoming.isFetching} onRefresh={refresh} tintColor={colors.primary} />} ListHeaderComponent={<View>{incoming.data && incoming.data.length > 0 && <><Text style={[styles.sectionTitle, { color: colors.foreground }]}>Marketplace orders waiting for acceptance</Text>{incoming.data.map(renderIncomingOrder)}</>}</View>} ListEmptyComponent={<View style={styles.center}><Text style={{ color: colors.muted }}>No notifications</Text></View>} />}</ScreenContainer>;
 }
 
-const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
-  headerTitle: { fontSize: 20, fontWeight: '700' },
-  count: { fontSize: 13 },
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
-  cardHeader: { gap: 4 },
-  title: { fontSize: 15, fontWeight: '700' },
-  date: { fontSize: 11 },
-  message: { fontSize: 14, lineHeight: 20 },
-  unread: { fontSize: 12, fontWeight: '600' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
-});
+const styles = StyleSheet.create({ header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 }, headerTitle: { fontSize: 20, fontWeight: '700' }, count: { fontSize: 13 }, list: { padding: 16, gap: 10, paddingBottom: 32 }, sectionTitle: { fontSize: 16, fontWeight: '900', marginBottom: 8 }, card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 }, orderCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 8, marginBottom: 10 }, cardHeader: { gap: 4, flexDirection: 'row', justifyContent: 'space-between' }, title: { fontSize: 15, fontWeight: '700' }, orderTitle: { fontSize: 16, fontWeight: '900' }, date: { fontSize: 11 }, message: { fontSize: 14, lineHeight: 20 }, orderRef: { fontSize: 12, fontWeight: '800' }, unread: { fontSize: 12, fontWeight: '600' }, acceptButton: { minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, acceptText: { color: '#fff', fontWeight: '900' }, center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 } });
