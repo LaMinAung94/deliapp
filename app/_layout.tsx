@@ -9,6 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ThemeProvider, useThemeContext } from '@/lib/theme-provider';
 import { AuthProvider, useAuthContext } from '@/lib/auth-context';
+import { RoleSplash } from '@/components/role-splash';
+import { PushNotificationManager } from '@/lib/push-notifications';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -48,6 +50,7 @@ function RootLayoutInner() {
         </Stack>
       </AuthGuard>
       <StatusBar style="auto" />
+      <RoleSplash />
     </NavThemeProvider>
   );
 }
@@ -60,7 +63,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthProvider><RootLayoutInner /></AuthProvider>
+          <AuthProvider><RootLayoutInner /><PushNotificationManager /></AuthProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

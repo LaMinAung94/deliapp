@@ -522,6 +522,12 @@ export async function apiMarkNotificationRead(id: number): Promise<NotificationI
   return res.data.data;
 }
 
+export async function apiRegisterPushToken(payload: { token: string; platform: string; app_role: string }): Promise<{ id: number; token: string }> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: { id: number; token: string } }>('/notifications/push-token', payload);
+  return res.data.data;
+}
+
 // ─── Deliveries API ───────────────────────────────────────────────────────────
 
 export interface DeliveryListParams {
