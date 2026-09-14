@@ -42,6 +42,7 @@ export default function TabLayout() {
       <Tabs.Screen name="waybills" options={{ title: "Waybills", href: courier || customer || admin ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.text.fill" color={color} /> }} />
       <Tabs.Screen name="pickup" options={{ title: "Pickup", href: customer ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="plus.circle.fill" color={color} /> }} />
       <Tabs.Screen name="marketplace" options={{ title: "Shop", href: customer ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="bag.fill" color={color} /> }} />
+      <Tabs.Screen name="order-history" options={{ title: "Orders", href: customer ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.text.fill" color={color} /> }} />
       <Tabs.Screen name="notifications" options={{ title: "Alerts", tabBarBadge: unreadNotifications.length || undefined, tabBarIcon: ({ color }) => <IconSymbol size={26} name="bell.fill" color={color} /> }} />
       <Tabs.Screen name="wallet" options={{ title: "Wallet", href: customer ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} /> }} />
       <Tabs.Screen name="provider-topup" options={{ title: "Top-ups", href: provider ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} /> }} />

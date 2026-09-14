@@ -16,6 +16,7 @@
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "android": "expo run:android",
     "build:android:apk": "npx eas-cli build --platform android --profile preview",
+    "build:android:local": "expo prebuild --platform android && cd android && ./gradlew assembleRelease",
     "build:android:production": "npx eas-cli build --platform android --profile production",
     "ios": "expo run:ios",
     "qr": "node scripts/generate_qr.mjs"

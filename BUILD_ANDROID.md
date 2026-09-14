@@ -34,6 +34,31 @@ npx eas-cli build --platform android --profile preview
 
 After the cloud build completes, EAS prints a download URL. Download the `.apk` file, copy it to an Android device, allow installation from that source when Android asks, and install it. The preview profile forces `EXPO_PUBLIC_APP_ROLE=all`, so the same APK exposes role-based navigation based on the logged-in Odoo account.
 
+## Local APK build without EAS
+
+EAS is not required. A local release APK requires **Android Studio or the Android command-line SDK**, an installed Android SDK platform/build-tools version compatible with Expo SDK 54, Java 17, and Gradle access. Set `ANDROID_HOME` and add `$ANDROID_HOME/platform-tools` and `$ANDROID_HOME/cmdline-tools/latest/bin` to `PATH`. This repository does not commit the generated `android/` directory; Expo creates it from `app.config.ts`.
+
+From the repository root, run:
+
+```bash
+pnpm install
+pnpm build:android:local
+```
+
+The first command in the script runs `expo prebuild --platform android`; the second runs Gradle `assembleRelease`. The APK is created at:
+
+```text
+android/app/build/outputs/apk/release/app-release.apk
+```
+
+To install on a connected device with USB debugging enabled:
+
+```bash
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+If Gradle reports that the Android SDK is missing, install the SDK through Android Studio, accept licenses with `sdkmanager --licenses`, and rerun the command. The current sandbox has Java but no Android SDK/Gradle project, so the local APK cannot be compiled inside this environment; the command is ready for a development machine with the Android toolchain installed.
+
 ## Production Android release
 
 Google Play uses an Android App Bundle rather than an APK:
