@@ -8,7 +8,7 @@ const scheme = `manus${timestamp}deliapp`;
 const buildRole = process.env.EXPO_PUBLIC_APP_ROLE || process.env.APP_ROLE || "all";
 const roleConfig = {
   all: { name: "DeliApp Marketplace", slug: "deliapp-marketplace", suffix: "all" },
-  public_buyer: { name: "DeliApp Marketplace", slug: "deliapp-marketplace", suffix: "public-buyer" },
+  public_buyer: { name: "DeliApp Marketplace", slug: "deliapp-marketplace", suffix: "publicbuyer" },
   customer: { name: "DeliApp Marketplace", slug: "deliapp-marketplace", suffix: "customer" },
   courier: { name: "DeliApp Logistics", slug: "deliapp-logistics", suffix: "courier" },
   provider: { name: "DeliApp Provider", slug: "deliapp-provider", suffix: "provider" },

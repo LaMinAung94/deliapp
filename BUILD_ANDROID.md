@@ -59,6 +59,30 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 
 If Gradle reports that the Android SDK is missing, install the SDK through Android Studio, accept licenses with `sdkmanager --licenses`, and rerun the command. The current sandbox has Java but no Android SDK/Gradle project, so the local APK cannot be compiled inside this environment; the command is ready for a development machine with the Android toolchain installed.
 
+## Role-specific APKs
+
+The same React Native codebase can produce separate APKs by setting `EXPO_PUBLIC_APP_ROLE`. `app.config.ts` uses that value to change the app name, Expo slug, deep-link scheme, and Android package ID. Because each role has a different package suffix, multiple APKs can be installed on the same Android phone.
+
+| APK | Command | Android package suffix |
+|---|---|---|
+| All roles | `pnpm build:apk:all` | `all` |
+| Public buyer | `pnpm build:apk:public-buyer` | `publicbuyer` |
+| Customer | `pnpm build:apk:customer` | `customer` |
+| Courier | `pnpm build:apk:courier` | `courier` |
+| Provider | `pnpm build:apk:provider` | `provider` |
+| Admin | `pnpm build:apk:admin` | `admin` |
+
+Each role command runs a clean Expo prebuild and then Gradle release assembly. The generated APK is always at `android/app/build/outputs/apk/release/app-release.apk`. Copy or rename it after each build because the next role build overwrites that path:
+
+```bash
+pnpm build:apk:provider
+cp android/app/build/outputs/apk/release/app-release.apk ~/DeliApp-Provider.apk
+pnpm build:apk:courier
+cp android/app/build/outputs/apk/release/app-release.apk ~/DeliApp-Courier.apk
+```
+
+Role-specific APKs only control which role navigation is exposed by the build. Authentication and Odoo permissions remain the final security boundary; do not rely on hiding a tab as the only access control.
+
 ## Production Android release
 
 Google Play uses an Android App Bundle rather than an APK:
