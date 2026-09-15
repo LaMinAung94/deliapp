@@ -144,3 +144,24 @@ If no push notification appears, confirm that notification permission is granted
 If the app name or icon is unchanged, delete the old APK from the device, run the role command again, and install the new APK. Android caches launcher icons for some launchers, so a launcher restart may be required.
 
 If the backend returns a 404 for push-token registration, upgrade both `royal` and `odoo_rest_api_gateway` modules and restart Odoo.
+
+## 7. Courier Bluetooth waybill printing
+
+The Courier APK now includes **Print Waybill** on the waybill detail screen. This uses an Android native ESC/POS Bluetooth module, so it works only in a locally generated native APK, not in Expo Go or the browser.
+
+1. Pair the 58 mm or 80 mm Bluetooth thermal printer in Android Settings.
+2. Install the Courier APK and allow Bluetooth permissions.
+3. Open a courier waybill and tap **Print Waybill**.
+4. Tap **Scan again**, select the paired printer, and tap **Connect & Print**.
+
+The ticket prints the waybill number, date, route, sender, receiver, weight, COD amount, and status. Burmese text rendering depends on the printer's installed code page; English/number fields are the safest default for inexpensive ESC/POS printers.
+
+The native package is `react-native-bluetooth-escpos-printer`. After changing native permissions or this dependency, always run the clean local build again:
+
+```powershell
+pnpm build:apk:courier
+```
+
+## 8. Current platform architecture change
+
+The product direction is now **one main configuration company** with providers treated as logistics partners rather than separate tenant companies. New API exposure removes settlement metadata and sticker selection/generation from the mobile waybill flow; existing legacy database columns/models are retained temporarily so an Odoo module upgrade does not destroy old records. Before physically deleting legacy settlement/sticker tables, export any historical records and run a separate migration after confirming that no accounting or report depends on them.

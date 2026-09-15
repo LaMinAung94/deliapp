@@ -15,6 +15,7 @@ import { StateBadge } from '@/components/ui/state-badge';
 import { apiGetWaybill } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WaybillBluetoothPrint } from '@/components/waybill-bluetooth-print';
 
 interface DetailRowProps {
   label: string;
@@ -99,6 +100,7 @@ export default function WaybillDetailScreen() {
           {waybill.waybill_date && (
             <Text style={[styles.dateText, { color: colors.muted }]}>Date: {waybill.waybill_date}</Text>
           )}
+          <WaybillBluetoothPrint waybill={waybill} />
         </View>
 
         <View style={styles.section}>

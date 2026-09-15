@@ -117,10 +117,6 @@ export interface Waybill {
   pickup_request_id?: M2ORef;
   deliveries?: Array<{ id: number; name: string; state: DeliveryState; delivery_man_id?: M2ORef; assigned_time?: string; completed_time?: string }>;
   tracking?: Array<{ state?: string; message?: string; tracking_time?: string }>;
-  settlement_locked?: boolean;
-  settlement_id?: M2ORef;
-  settlement_confirmed_at?: string;
-  settlement_confirmed_by?: M2ORef;
   sender_id?: M2ORef;
   receiver_id?: M2ORef;
   sender_city_id?: M2ORef;

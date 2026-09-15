@@ -32,7 +32,7 @@ const config: ExpoConfig = {
     edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
     package: `${bundleId}.${selectedRole.suffix}`,
-    permissions: ["POST_NOTIFICATIONS"],
+    permissions: ["POST_NOTIFICATIONS", "BLUETOOTH", "BLUETOOTH_ADMIN", "BLUETOOTH_SCAN", "BLUETOOTH_CONNECT"],
     intentFilters: [{ action: "VIEW", autoVerify: true, data: [{ scheme: `${scheme}${selectedRole.suffix}`, host: "*" }], category: ["BROWSABLE", "DEFAULT"] }],
   },
   web: { bundler: "metro", output: "static", favicon: selectedRole.favicon },
