@@ -66,6 +66,25 @@ adb install -r ~/DeliApp-Provider.apk
 
 The package IDs are `com.app.deliappmarketplace.all`, `com.app.deliappmarketplace.publicbuyer`, `com.app.deliappmarketplace.customer`, `com.app.deliappmarketplace.courier`, `com.app.deliappmarketplace.provider`, and `com.app.deliappmarketplace.admin`. Because they differ, all variants can be installed on one phone.
 
+The role scripts use `cross-env`, so the same `pnpm build:apk:<role>` commands work in Windows PowerShell, Windows cmd, macOS, and Linux. Do not prefix the command with Unix syntax such as `EXPO_PUBLIC_APP_ROLE=customer`; that syntax is not understood by Windows. If the dependency is not installed yet, run `pnpm install` first.
+
+Windows PowerShell or cmd examples:
+
+```powershell
+pnpm install
+pnpm build:apk:customer
+pnpm build:apk:provider
+pnpm build:apk:courier
+```
+
+For a one-off manual build in PowerShell, use:
+
+```powershell
+$env:EXPO_PUBLIC_APP_ROLE = "customer"
+pnpm build:android:local
+Remove-Item Env:EXPO_PUBLIC_APP_ROLE
+```
+
 If Gradle says that the SDK is missing, open Android Studio, install the SDK and Build-Tools, accept licenses with `sdkmanager --licenses`, and rerun the build. The generated `android/` directory is intentionally not committed; `expo prebuild --clean` recreates it from configuration.
 
 ## 4. Push notification setup
