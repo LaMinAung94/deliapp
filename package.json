@@ -16,7 +16,7 @@
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "android": "expo run:android",
     "build:android:apk": "npx eas-cli build --platform android --profile preview",
-    "build:android:local": "expo prebuild --clean --platform android && cd android && ./gradlew assembleRelease",
+    "build:android:local": "node scripts/build-android-local.mjs",
     "build:apk:all": "cross-env EXPO_PUBLIC_APP_ROLE=all pnpm build:android:local",
     "build:apk:public-buyer": "cross-env EXPO_PUBLIC_APP_ROLE=public_buyer pnpm build:android:local",
     "build:apk:customer": "cross-env EXPO_PUBLIC_APP_ROLE=customer pnpm build:android:local",

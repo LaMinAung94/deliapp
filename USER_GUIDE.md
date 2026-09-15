@@ -66,7 +66,7 @@ adb install -r ~/DeliApp-Provider.apk
 
 The package IDs are `com.app.deliappmarketplace.all`, `com.app.deliappmarketplace.publicbuyer`, `com.app.deliappmarketplace.customer`, `com.app.deliappmarketplace.courier`, `com.app.deliappmarketplace.provider`, and `com.app.deliappmarketplace.admin`. Because they differ, all variants can be installed on one phone.
 
-The role scripts use `cross-env`, so the same `pnpm build:apk:<role>` commands work in Windows PowerShell, Windows cmd, macOS, and Linux. Do not prefix the command with Unix syntax such as `EXPO_PUBLIC_APP_ROLE=customer`; that syntax is not understood by Windows. If the dependency is not installed yet, run `pnpm install` first.
+The role scripts use `cross-env`, and the local build runner automatically uses `gradlew.bat` on Windows or `./gradlew` on macOS/Linux. Therefore the same `pnpm build:apk:<role>` commands work in Windows PowerShell, Windows cmd, macOS, and Linux. Do not prefix the command with Unix syntax such as `EXPO_PUBLIC_APP_ROLE=customer`; that syntax is not understood by Windows. If the dependency is not installed yet, run `pnpm install` first.
 
 Windows PowerShell or cmd examples:
 
