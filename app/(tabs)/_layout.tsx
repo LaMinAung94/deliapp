@@ -48,6 +48,7 @@ export default function TabLayout() {
       <Tabs.Screen name="provider-topup" options={{ title: "Top-ups", href: provider ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="creditcard.fill" color={color} /> }} />
       <Tabs.Screen name="provider-customers" options={{ title: "Customers", href: provider ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.2.fill" color={color} /> }} />
       <Tabs.Screen name="provider-waybills" options={{ title: "Waybills", href: provider ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.text.fill" color={color} /> }} />
+      <Tabs.Screen name="provider-staff" options={{ title: "Staff", href: provider ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.2.fill" color={color} /> }} />
       <Tabs.Screen name="courier-route" options={{ title: "Route", href: courier ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="map.fill" color={color} /> }} />
       <Tabs.Screen name="deliveries" options={{ title: "Deliveries", href: courier ? undefined : null, tabBarIcon: ({ color }) => <IconSymbol size={26} name="shippingbox.fill" color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.fill" color={color} /> }} />

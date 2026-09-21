@@ -31,6 +31,7 @@ import type {
   PaymentOptions,
   ProviderDashboard,
   ProviderWaybill,
+  ProviderStaff,
   ProviderAccountSummary,
   ProviderRegistrationResponse,
   ProviderTopup,
@@ -301,6 +302,24 @@ export async function apiRejectProviderCustomerTopup(id: number, reason?: string
 export async function apiProviderWaybills(): Promise<ProviderWaybill[]> {
   const client = await getApiClient();
   const res = await client.get<{ success: boolean; data: ProviderWaybill[] }>('/provider/waybills');
+  return res.data.data;
+}
+
+export async function apiProviderStaff(): Promise<ProviderStaff[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderStaff[] }>('/provider/staff');
+  return res.data.data;
+}
+
+export async function apiCreateProviderStaff(payload: { name: string; login: string; email?: string; password: string; role: 'courier' | 'staff' }): Promise<ProviderStaff> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: ProviderStaff }>('/provider/staff', payload);
+  return res.data.data;
+}
+
+export async function apiUpdateProviderStaff(id: number, active: boolean): Promise<ProviderStaff> {
+  const client = await getApiClient();
+  const res = await client.patch<{ success: boolean; data: ProviderStaff }>(`/provider/staff/${id}`, { active });
   return res.data.data;
 }
 

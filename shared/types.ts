@@ -413,6 +413,7 @@ export interface ProviderTopup {
 export interface ProviderWaybill {
   id: number;
   name: string;
+  provider_id?: number;
   state?: string;
   from_city?: string;
   to_city?: string;
@@ -422,6 +423,15 @@ export interface ProviderWaybill {
   currency?: string;
   service_charges?: number;
   waybill_date?: string;
+}
+
+export interface ProviderStaff {
+  id: number;
+  name: string;
+  login: string;
+  email?: string;
+  active: boolean;
+  role: 'courier' | 'staff' | 'admin' | string;
 }
 
 export interface ProviderConfigItem {
