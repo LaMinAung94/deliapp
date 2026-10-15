@@ -30,27 +30,6 @@
         "APP_ROLE": "customer",
         "EXPO_PUBLIC_APP_ROLE": "customer"
       }
-    },
-    "provider": {
-      "distribution": "internal",
-      "env": {
-        "APP_ROLE": "provider",
-        "EXPO_PUBLIC_APP_ROLE": "provider"
-      }
-    },
-    "independent-rider": {
-      "distribution": "internal",
-      "env": {
-        "APP_ROLE": "independent_rider",
-        "EXPO_PUBLIC_APP_ROLE": "independent_rider"
-      }
-    },
-    "vehicle-driver": {
-      "distribution": "internal",
-      "env": {
-        "APP_ROLE": "vehicle_driver",
-        "EXPO_PUBLIC_APP_ROLE": "vehicle_driver"
-      }
     }
   }
 }
