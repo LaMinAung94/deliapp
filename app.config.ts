@@ -5,12 +5,14 @@ const rawBundleId = "com.app.deliappmarketplace";
 const bundleId = rawBundleId.replace(/[-_]/g, ".").replace(/[^a-zA-Z0-9.]/g, "").replace(/\.+/g, ".").replace(/^\.+|\.+$/g, "").toLowerCase() || "com.app.deliappmarketplace";
 const timestamp = bundleId.split(".").pop()?.replace(/^t/, "") ?? "";
 const scheme = `manus${timestamp}deliapp`;
-const buildRole = process.env.EXPO_PUBLIC_APP_ROLE || process.env.APP_ROLE || "all";
+const buildRole = process.env.EXPO_PUBLIC_APP_ROLE || process.env.APP_ROLE || "customer";
 const roleConfig = {
   all: { name: "DeliApp Marketplace", slug: "deliapp-marketplace", suffix: "all", icon: "./assets/images/aok-icon-all.png", splash: "./assets/images/aok-splash-all.png", favicon: "./assets/images/aok-favicon-all.png", sound: "./assets/sounds/all.wav", color: "#1D4ED8" },
   public_buyer: { name: "DeliApp Public Buyer", slug: "deliapp-marketplace", suffix: "publicbuyer", icon: "./assets/images/aok-icon-publicbuyer.png", splash: "./assets/images/aok-splash-publicbuyer.png", favicon: "./assets/images/aok-favicon-publicbuyer.png", sound: "./assets/sounds/publicbuyer.wav", color: "#7C3AED" },
   customer: { name: "DeliApp Customer", slug: "deliapp-marketplace", suffix: "customer", icon: "./assets/images/aok-icon-customer.png", splash: "./assets/images/aok-splash-customer.png", favicon: "./assets/images/aok-favicon-customer.png", sound: "./assets/sounds/customer.wav", color: "#0F766E" },
   courier: { name: "DeliApp Courier", slug: "deliapp-logistics", suffix: "courier", icon: "./assets/images/aok-icon-courier.png", splash: "./assets/images/aok-splash-courier.png", favicon: "./assets/images/aok-favicon-courier.png", sound: "./assets/sounds/courier.wav", color: "#EA580C" },
+  independent_rider: { name: "DeliApp Independent Rider", slug: "deliapp-independent-rider", suffix: "independentrider", icon: "./assets/images/aok-icon-courier.png", splash: "./assets/images/aok-splash-courier.png", favicon: "./assets/images/aok-favicon-courier.png", sound: "./assets/sounds/courier.wav", color: "#EA580C" },
+  vehicle_driver: { name: "DeliApp Taxi & Large Vehicle", slug: "deliapp-vehicle-driver", suffix: "vehicledriver", icon: "./assets/images/aok-icon-courier.png", splash: "./assets/images/aok-splash-courier.png", favicon: "./assets/images/aok-favicon-courier.png", sound: "./assets/sounds/courier.wav", color: "#B45309" },
   provider: { name: "DeliApp Provider", slug: "deliapp-provider", suffix: "provider", icon: "./assets/images/aok-icon-provider.png", splash: "./assets/images/aok-splash-provider.png", favicon: "./assets/images/aok-favicon-provider.png", sound: "./assets/sounds/provider.wav", color: "#059669" },
   admin: { name: "DeliApp Admin", slug: "deliapp-admin", suffix: "admin", icon: "./assets/images/aok-icon-admin.png", splash: "./assets/images/aok-splash-admin.png", favicon: "./assets/images/aok-favicon-admin.png", sound: "./assets/sounds/admin.wav", color: "#475569" },
 } as const;

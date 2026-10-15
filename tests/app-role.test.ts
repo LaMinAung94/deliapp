@@ -8,6 +8,8 @@ describe('single-app role access', () => {
     expect(userHasRole({ ...baseUser, is_customer: true }, 'customer')).toBe(true);
     expect(userHasRole({ ...baseUser, is_provider_admin: true }, 'provider')).toBe(true);
     expect(userHasRole({ ...baseUser, is_courier: true }, 'courier')).toBe(true);
+    expect(userHasRole({ ...baseUser, is_courier: true }, 'independent_rider')).toBe(true);
+    expect(userHasRole({ ...baseUser, is_courier: true }, 'vehicle_driver')).toBe(true);
     expect(userHasRole({ ...baseUser, is_operator: true }, 'admin')).toBe(true);
   });
 
