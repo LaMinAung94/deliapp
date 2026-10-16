@@ -104,13 +104,13 @@ After installing and signing in, the app requests notification permission and se
 POST /api/v1/notifications/push-token
 ```
 
-When Odoo creates a `royal.notification`, the Odoo module sends an Expo push message to all active devices belonging to the recipient user. The payload includes `marketplaceOrderId` when the event belongs to a marketplace order. Tapping that push opens the order detail; other pushes open the Notifications tab.
+When Odoo creates an `aok.notification`, the Odoo module sends an Expo push message to all active devices belonging to the recipient user. The payload includes `marketplaceOrderId` when the event belongs to a marketplace order. Tapping that push opens the order detail; other pushes open the Notifications tab.
 
 Upgrade the Odoo modules after pulling the code:
 
 ```bash
 git pull origin main
-./odoo-bin -d YOUR_DATABASE -u royal,odoo_rest_api_gateway --stop-after-init
+./odoo-bin -d YOUR_DATABASE -u aok,odoo_rest_api_gateway --stop-after-init
 ```
 
 Odoo must be able to make outbound HTTPS requests to `https://exp.host/--/api/v2/push/send`. If outbound internet is blocked, push delivery will fail safely while in-app notifications continue to work.
@@ -143,7 +143,7 @@ If no push notification appears, confirm that notification permission is granted
 
 If the app name or icon is unchanged, delete the old APK from the device, run the role command again, and install the new APK. Android caches launcher icons for some launchers, so a launcher restart may be required.
 
-If the backend returns a 404 for push-token registration, upgrade both `royal` and `odoo_rest_api_gateway` modules and restart Odoo.
+If the backend returns a 404 for push-token registration, upgrade both `aok` and `odoo_rest_api_gateway` modules and restart Odoo.
 
 ## 7. Courier Bluetooth waybill printing
 

@@ -101,4 +101,4 @@ The production profile creates an `.aab`, increments the local app version, and 
 
 ## Backend configuration before testing
 
-Set the Odoo REST API base URL on the login screen. Upgrade the `royal` and `odoo_rest_api_gateway` modules, configure MMK and the main-company monthly fee, configure the main-company payment details, and create at least one approved shop/product/provider. The customer must submit a receipt from **Monthly Fee**; an operator can approve it from **Admin → Monthly fee receipts awaiting approval**. Vendor customers receive pending marketplace orders in **Notifications** and can tap **Accept order**.
+Set the Odoo REST API base URL on the login screen. Upgrade the `aok` and `odoo_rest_api_gateway` modules, configure MMK and the main-company monthly fee, configure the main-company payment details, and create at least one approved shop/product/provider. The customer must submit a receipt from **Monthly Fee**; an operator can approve it from **Admin → Monthly fee receipts awaiting approval**. Vendor customers receive pending marketplace orders in **Notifications** and can tap **Accept order**.
