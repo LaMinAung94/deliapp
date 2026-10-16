@@ -13,6 +13,8 @@ import type {
   PaginatedResponse,
   Customer,
   PickupRequest,
+  LogisticsDispatch,
+  ProviderOfficeNearby,
   PickupRequestCreatePayload,
   NotificationItem,
   DeliveryMessage,
@@ -517,6 +519,50 @@ export async function apiCreatePickupRequest(payload: PickupRequestCreatePayload
 export async function apiUpdatePickupRequest(id: number, payload: Record<string, unknown>): Promise<PickupRequest> {
   const client = await getApiClient();
   const res = await client.patch<{ success: boolean; data: PickupRequest }>(`/pickup-requests/${id}`, payload);
+  return res.data.data;
+}
+
+
+// ─── Taxi and independent-rider dispatch API ─────────────────────────────────
+export async function apiListNearbyProviderOffices(latitude: number, longitude: number): Promise<ProviderOfficeNearby[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: ProviderOfficeNearby[] }>('/provider-offices/nearby', { params: { latitude, longitude } });
+  return res.data.data;
+}
+
+export async function apiRequestTaxiDispatch(pickupId: number, payload: { office_id: number; pickup_latitude: number; pickup_longitude: number }): Promise<LogisticsDispatch> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: LogisticsDispatch }>(`/pickup-requests/${pickupId}/taxi-dispatch`, payload);
+  return res.data.data;
+}
+
+export async function apiListTaxiDispatches(): Promise<LogisticsDispatch[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: LogisticsDispatch[] }>('/taxi/dispatches');
+  return res.data.data;
+}
+
+export async function apiAcceptTaxiDispatch(id: number): Promise<LogisticsDispatch> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: LogisticsDispatch }>(`/taxi/dispatches/${id}/accept`);
+  return res.data.data;
+}
+
+export async function apiCompleteTaxiDispatch(id: number, payload: { status: string; dropoff_location_link: string; dropoff_latitude: number; dropoff_longitude: number }): Promise<LogisticsDispatch> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: LogisticsDispatch }>(`/taxi/dispatches/${id}/complete`, payload);
+  return res.data.data;
+}
+
+export async function apiListRiderDispatches(): Promise<LogisticsDispatch[]> {
+  const client = await getApiClient();
+  const res = await client.get<{ success: boolean; data: LogisticsDispatch[] }>('/rider/dispatches');
+  return res.data.data;
+}
+
+export async function apiAcceptRiderDispatch(id: number): Promise<LogisticsDispatch> {
+  const client = await getApiClient();
+  const res = await client.post<{ success: boolean; data: LogisticsDispatch }>(`/rider/dispatches/${id}/accept`);
   return res.data.data;
 }
 

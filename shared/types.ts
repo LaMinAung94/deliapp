@@ -235,6 +235,9 @@ export interface PaymentOptions {
   allow_bypass?: 'all' | 'allow';
 }
 
+export interface ProviderOfficeNearby { id: number; name: string; provider_id: number; provider_name: string; address: string; city_id: M2ORef; latitude: number; longitude: number; phone?: string; distance_km: number; }
+export interface LogisticsDispatch { id: number; name: string; dispatch_type: 'taxi' | 'rider'; state: 'offered' | 'accepted' | 'rejected' | 'done'; pickup_request_id: M2ORef; pickup_address: string; pickup_city_id?: M2ORef; pickup_lat?: number; pickup_lng?: number; office?: { id: number; name: string; provider_id: number; provider_name: string; address: string; city_id?: M2ORef; latitude: number; longitude: number; phone?: string } | null; fleet_asset_id?: M2ORef; distance_km: number; fare: number; dropoff_status?: 'pending' | 'approved'; dropoff_location_link?: string; dropoff_lat?: number; dropoff_lng?: number; dropped_off_at?: string; }
+
 export interface PickupRequest {
   id: number;
   name: string;
@@ -277,6 +280,7 @@ export interface PickupRequest {
   pickup_lng?: number;
   pickup_location_link?: string;
   pickup_distance_from_branch?: number;
+  taxi_dispatches?: { id: number; name: string; state: string; office_name?: string; dropoff_status?: string; dropoff_location_link?: string; dropped_off_at?: string }[];
 }
 
 export interface PickupRequestLine {
@@ -460,6 +464,8 @@ export interface PickupRequestCreatePayload {
   company_id?: number;
   pickup_address: string;
   pickup_city_id: number;
+  pickup_lat?: number;
+  pickup_lng?: number;
   contact_name: string;
   contact_phone: string;
   package_description?: string;

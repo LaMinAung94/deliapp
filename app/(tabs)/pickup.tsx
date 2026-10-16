@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   FlatList,
   Image,
   Modal,
@@ -23,10 +24,10 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import SignatureScreen from 'react-native-signature-canvas';
 import { ScreenContainer } from '@/components/screen-container';
-import { apiCreatePickupRequest, apiGetCustomerProfile, apiGetPaymentOptions, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiPreviewPickupPrice, apiUpdatePickupRequest } from '@/lib/api-client';
+import { apiCreatePickupRequest, apiGetCustomerProfile, apiGetPaymentOptions, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiPreviewPickupPrice, apiUpdatePickupRequest, apiListNearbyProviderOffices, apiRequestTaxiDispatch } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import { useAuthContext } from '@/lib/auth-context';
-import type { PickupPricePreview, PickupRequest, ProviderSummary } from '@/shared/types';
+import type { PickupPricePreview, PickupRequest, ProviderSummary, ProviderOfficeNearby } from '@/shared/types';
 import { ReceiverEditor } from '@/components/pickup/receiver-editor';
 
 type CityOption = { id: number; name: string };
@@ -125,7 +126,6 @@ function CustomerPickupForm() {
   const colors = useColors();
   const queryClient = useQueryClient();
   const { companyId } = useLocalSearchParams<{ companyId?: string }>();
-  const { user } = useAuthContext();
   const providers = useQuery({ queryKey: ['providers'], queryFn: apiListProviders });
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
@@ -160,6 +160,15 @@ function CustomerPickupForm() {
   const paymentTypeCode = paymentOptions.data?.payment_type.find((option) => option.id === defaultPaymentType?.id)?.code;
   const codAllowed = paymentByCode === 'sender' && paymentTypeCode === 'postpaid';
   const requests = useQuery({ queryKey: ['pickup-requests'], queryFn: () => apiListPickupRequests({ limit: 20 }) });
+  const [taxiPickup, setTaxiPickup] = useState<PickupRequest | null>(null);
+  const [nearbyOffices, setNearbyOffices] = useState<ProviderOfficeNearby[]>([]);
+  const [taxiCoordinates, setTaxiCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [loadingTaxiOffices, setLoadingTaxiOffices] = useState(false);
+  const taxiMutation = useMutation({
+    mutationFn: ({ pickupId, officeId, latitude, longitude }: { pickupId: number; officeId: number; latitude: number; longitude: number }) => apiRequestTaxiDispatch(pickupId, { office_id: officeId, pickup_latitude: latitude, pickup_longitude: longitude }),
+    onSuccess: (dispatch) => { queryClient.invalidateQueries({ queryKey: ['pickup-requests'] }); setTaxiPickup(null); Alert.alert('Taxi requested', `${dispatch.name} is assigned to transport goods to ${dispatch.office?.name ?? 'the provider office'}.`); },
+    onError: (error: any) => Alert.alert('Taxi request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to request taxi transport.'),
+  });
   const updateItem = (index: number, patch: Partial<Item>) => { setPricePreview(null); setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item)); };
   const priceMutation = useMutation({
     mutationFn: apiPreviewPickupPrice,
@@ -171,7 +180,7 @@ function CustomerPickupForm() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pickup-requests'] });
       setPickupAddress(''); setContactName(''); setContactPhone(''); setPickupCityId(undefined); setRequestedDate(todayIso()); setItems([newItem()]);
-      Alert.alert('Pickup requested', 'The pickup request was sent to the selected logistics company.');
+      Alert.alert('Pickup requested', 'The request was routed according to its waybill count. Small batches are offered to city-matched riders.');
     },
     onError: (error: any) => Alert.alert('Request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to create pickup request.'),
   });
@@ -194,7 +203,7 @@ function CustomerPickupForm() {
     if (preparedItems.some((item) => !item.receiver_city_id || !item.service_type_id || Number(item.weight) <= 0)) return Alert.alert('Price calculation', 'Select receiver city and service type, and enter a valid weight for every waybill.');
     priceMutation.mutate({ company_id: selectedCompanyId, pickup_city_id: pickupCityId, requested_date: requestedDate, items: preparedItems });
   };
-  const submit = () => {
+  const submit = async () => {
     if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select the registered logistics company, pickup city, and complete the pickup contact fields.');
     if (!isValidPickupDate(requestedDate)) return Alert.alert('Pickup date', 'Enter a valid pickup date in YYYY-MM-DD format. The date cannot be in the past.');
     if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
@@ -203,9 +212,27 @@ function CustomerPickupForm() {
     if (preparedItems.some((item) => item.service_cod && item.cod <= 0)) return Alert.alert('COD amount', 'Enter a COD amount greater than zero for every COD waybill.');
     const missing = preparedItems.find((item) => !item.receiver_name || !item.receiver_phone || !item.receiver_address || !item.receiver_city_id || !item.package_description || Number(item.weight) <= 0 || (!item.receiver_id && (!item.receiver_identity_no || !item.receiver_street2 || !item.receiver_country_id || !item.receiver_township_id)));
     if (missing) return Alert.alert('Missing waybill information', 'Complete receiver name, phone, NRC, both address lines, active country, township, receiver city, weight, service type, and package description.');
-    createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, contact_name: contactName, contact_phone: contactPhone, requested_date: requestedDate, service_cod: preparedItems[0].service_cod, cod: preparedItems[0].cod, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, service_type_id: preparedItems[0].service_type_id, payment_by_id: preparedItems[0].payment_by_id, payment_type_id: preparedItems[0].payment_type_id, items: preparedItems });
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') return Alert.alert('Location required', 'Allow location access so small pickups can be offered to riders in your city and taxi distance can be calculated.');
+      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      createMutation.mutate({ company_id: selectedCompanyId, pickup_address: pickupAddress, pickup_city_id: pickupCityId, pickup_lat: location.coords.latitude, pickup_lng: location.coords.longitude, contact_name: contactName, contact_phone: contactPhone, requested_date: requestedDate, service_cod: preparedItems[0].service_cod, cod: preparedItems[0].cod, planned_waybill_count: preparedItems.length, package_description: preparedItems[0].package_description, weight: preparedItems[0].weight, receiver_id: preparedItems[0].receiver_id, receiver_name: preparedItems[0].receiver_name, receiver_phone: preparedItems[0].receiver_phone, receiver_address: preparedItems[0].receiver_address, receiver_city_id: preparedItems[0].receiver_city_id, service_type_id: preparedItems[0].service_type_id, payment_by_id: preparedItems[0].payment_by_id, payment_type_id: preparedItems[0].payment_type_id, items: preparedItems });
+    } catch { Alert.alert('Location unavailable', 'Could not read your current GPS coordinates. Try again or check location settings.'); }
   };
   const refresh = useCallback(() => { requests.refetch(); }, [requests]);
+  const openTaxiOfficePicker = async (pickup: PickupRequest) => {
+    try {
+      setLoadingTaxiOffices(true);
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') { Alert.alert('Location required', 'Allow location access so nearby provider offices and taxi distance can be calculated.'); return; }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const coordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      const offices = await apiListNearbyProviderOffices(coordinates.latitude, coordinates.longitude);
+      if (!offices.length) { Alert.alert('No nearby offices', 'No provider offices were found within 100 km of your location.'); return; }
+      setTaxiCoordinates(coordinates); setNearbyOffices(offices); setTaxiPickup(pickup);
+    } catch (error: any) { Alert.alert('Office lookup failed', error?.response?.data?.error?.message ?? error?.message ?? 'Could not find nearby provider offices.'); }
+    finally { setLoadingTaxiOffices(false); }
+  };
   const cityOptions = (cities.data ?? []) as CityOption[];
   const serviceOptions = (serviceTypes.data ?? []) as ServiceOption[];
 
@@ -216,6 +243,8 @@ function CustomerPickupForm() {
       <Text style={[styles.requestText, { color: colors.muted }]}>Pickup date: {item.requested_date ?? '—'} · Payment: {item.payment_by_id?.name ?? '—'} / {item.payment_type_id?.name ?? '—'}</Text>
       {item.service_cod && <Text style={[styles.requestText, { color: colors.warning }]}>COD: {formatMoney(item.cod)} MMK</Text>}
       {item.waybills?.slice(0, 3).map((waybill) => <Text key={waybill.id} style={[styles.requestText, { color: colors.primary }]}>Waybill: {waybill.name}</Text>)}
+      {item.taxi_dispatches?.map((dispatch) => <View key={dispatch.id}><Text style={[styles.requestText, { color: colors.primary }]}>Taxi {dispatch.name} · {dispatch.state} · {dispatch.office_name ?? 'Provider office'}</Text>{dispatch.dropoff_location_link && <TouchableOpacity onPress={() => Linking.openURL(dispatch.dropoff_location_link!)}><Text style={{ color: colors.primary, fontWeight: '700' }}>View taxi drop-off GPS</Text></TouchableOpacity>}</View>)}
+      {(item.planned_waybill_count ?? item.waybill_count ?? 0) >= 10 && ['requested', 'confirmed', 'rejected'].includes(item.state) && !item.taxi_dispatches?.some((dispatch) => dispatch.state === 'offered' || dispatch.state === 'accepted' || dispatch.state === 'done') && <TouchableOpacity style={[styles.secondaryButton, { borderColor: colors.primary }]} onPress={() => openTaxiOfficePicker(item)} disabled={loadingTaxiOffices}><Text style={{ color: colors.primary, fontWeight: '800' }}>{loadingTaxiOffices ? 'Finding nearby offices…' : 'Request taxi to a provider office'}</Text></TouchableOpacity>}
     </View>
   );
 
@@ -230,7 +259,7 @@ function CustomerPickupForm() {
         ListHeaderComponent={
           <View>
             <Text style={[styles.headerTitle, { color: colors.foreground }]}>Request a Pickup</Text>
-            <Text style={[styles.subtitle, { color: colors.muted }]}>Choose a logistics company and submit one or more waybills for a single pickup.</Text>
+            <Text style={[styles.subtitle, { color: colors.muted }]}>Provider pricing is used for the request. Batches under 10 are offered to riders who can collect and deliver within their city; batches of 10 or more go to a provider or taxi.</Text>
             <Text style={[styles.label, { color: colors.muted }]}>LOGISTICS COMPANY</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} onPress={() => { setSelectedCompanyId(provider.id); setPickupCityId(undefined); setPricePreview(null); }} style={[styles.chip, { borderColor: provider.id === selectedCompanyId ? colors.primary : colors.border, backgroundColor: provider.id === selectedCompanyId ? colors.primary : colors.surface }]}><Text style={{ color: provider.id === selectedCompanyId ? '#fff' : colors.foreground, fontSize: 13, fontWeight: '600' }}>{provider.name}</Text></TouchableOpacity>)}
@@ -277,6 +306,13 @@ function CustomerPickupForm() {
         }
         ListEmptyComponent={<View style={styles.empty}><Text style={{ color: colors.muted }}>No pickup requests yet.</Text></View>}
       />
+      <Modal visible={!!taxiPickup} transparent animationType="slide" onRequestClose={() => setTaxiPickup(null)}>
+        <View style={styles.signatureBackdrop}><View style={[styles.signatureCard, { backgroundColor: colors.surface, minHeight: 360, maxHeight: '80%' }]}>
+          <View style={styles.row}><Text style={[styles.modalTitle, { color: colors.foreground }]}>Choose provider office</Text><TouchableOpacity onPress={() => setTaxiPickup(null)}><Text style={{ color: colors.primary, fontWeight: '700' }}>Close</Text></TouchableOpacity></View>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>Nearby offices are sorted by distance. Taxi fare uses your pickup-to-office distance.</Text>
+          <ScrollView>{nearbyOffices.map((office) => <TouchableOpacity key={office.id} disabled={taxiMutation.isPending} onPress={() => taxiPickup && taxiCoordinates && taxiMutation.mutate({ pickupId: taxiPickup.id, officeId: office.id, ...taxiCoordinates })} style={[styles.itemCard, { borderColor: colors.border, backgroundColor: colors.background, marginBottom: 8 }]}><View style={{ flex: 1 }}><Text style={{ color: colors.foreground, fontWeight: '800' }}>{office.provider_name} · {office.name}</Text><Text style={{ color: colors.muted, fontSize: 12 }}>{office.address} · {office.distance_km.toFixed(1)} km</Text></View><Text style={{ color: colors.primary, fontWeight: '800' }}>{taxiMutation.isPending ? 'Sending…' : 'Select'}</Text></TouchableOpacity>)}</ScrollView>
+        </View></View>
+      </Modal>
     </ScreenContainer>
   );
 }
