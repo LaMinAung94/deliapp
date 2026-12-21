@@ -27,33 +27,14 @@ import { ScreenContainer } from '@/components/screen-container';
 import { apiCreatePickupRequest, apiGetCustomerProfile, apiGetPaymentOptions, apiListCities, apiListPickupRequests, apiListProviders, apiListServiceTypes, apiPreviewPickupPrice, apiUpdatePickupRequest, apiListNearbyProviderOffices, apiRequestTaxiDispatch } from '@/lib/api-client';
 import { useColors } from '@/hooks/use-colors';
 import { useAuthContext } from '@/lib/auth-context';
-import type { PickupPricePreview, PickupRequest, ProviderSummary, ProviderOfficeNearby } from '@/shared/types';
+import type { PickupImportItem, PickupPricePreview, PickupRequest, ProviderSummary, ProviderOfficeNearby } from '@/shared/types';
 import { ReceiverEditor } from '@/components/pickup/receiver-editor';
+import { ExcelImport } from '@/components/excel-import';
+import { importedPickupToFormItem, mergePickupItems, type ImportApplyMode, type PickupFormItem } from '@/components/import/import-helpers';
 
 type CityOption = { id: number; name: string };
 type ServiceOption = { id: number; name: string };
-type Item = {
-  receiver_id?: number;
-  receiver_name: string;
-  receiver_phone: string;
-  receiver_mobile?: string;
-  receiver_mobile2?: string;
-  receiver_identity_no?: string;
-  receiver_address: string;
-  receiver_street2?: string;
-  receiver_country_id?: number;
-  receiver_state_id?: number;
-  receiver_township_id?: number;
-  receiver_ward_id?: number;
-  receiver_city_id?: number;
-  weight: string;
-  service_type_id?: number;
-  payment_by_id?: number;
-  payment_type_id?: number;
-  service_cod?: boolean;
-  cod: string;
-  package_description: string;
-};
+type Item = PickupFormItem;
 const newItem = (): Item => ({ receiver_name: '', receiver_phone: '', receiver_address: '', weight: '1', service_cod: false, cod: '', package_description: '' });
 
 const todayIso = () => {
@@ -135,6 +116,10 @@ function CustomerPickupForm() {
   const [requestedDate, setRequestedDate] = useState(todayIso());
   const [items, setItems] = useState<Item[]>([newItem()]);
   const [pricePreview, setPricePreview] = useState<PickupPricePreview | null>(null);
+  const [showExcelImport, setShowExcelImport] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const formRevision = useRef(0);
+  const priceRequestRevision = useRef(0);
   const customerProfile = useQuery({ queryKey: ['customer-profile'], queryFn: apiGetCustomerProfile });
   const selectedProvider: ProviderSummary | undefined = providers.data?.find((provider) => provider.id === selectedCompanyId);
   const defaultsApplied = useRef(false);
@@ -169,10 +154,20 @@ function CustomerPickupForm() {
     onSuccess: (dispatch) => { queryClient.invalidateQueries({ queryKey: ['pickup-requests'] }); setTaxiPickup(null); Alert.alert('Taxi requested', `${dispatch.name} is assigned to transport goods to ${dispatch.office?.name ?? 'the provider office'}.`); },
     onError: (error: any) => Alert.alert('Taxi request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to request taxi transport.'),
   });
-  const updateItem = (index: number, patch: Partial<Item>) => { setPricePreview(null); setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item)); };
+  const invalidatePrice = () => { formRevision.current += 1; setPricePreview(null); };
+  const updateItem = (index: number, patch: Partial<Item>) => { invalidatePrice(); setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item)); };
+  const applyImportedItems = (imported: PickupImportItem[], mode: ImportApplyMode) => {
+    if (!selectedCompanyId) throw new Error('Select a logistics provider before importing pickup items.');
+    const drafts = imported.map((row) => importedPickupToFormItem(row, {
+      payment_by_id: paymentOptions.data?.default_payment_by_id?.id,
+      payment_type_id: paymentOptions.data?.default_payment_type_id?.id,
+    }));
+    invalidatePrice();
+    setItems((current) => mergePickupItems(current, drafts, mode));
+  };
   const priceMutation = useMutation({
     mutationFn: apiPreviewPickupPrice,
-    onSuccess: (preview) => setPricePreview(preview),
+    onSuccess: (preview) => { if (priceRequestRevision.current === formRevision.current) setPricePreview(preview); },
     onError: (error: any) => Alert.alert('Price calculation failed', error?.response?.data?.error?.message ?? error?.message ?? 'Complete the city, receiver, weight, and service type fields first.'),
   });
   const createMutation = useMutation({
@@ -180,6 +175,7 @@ function CustomerPickupForm() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pickup-requests'] });
       setPickupAddress(''); setContactName(''); setContactPhone(''); setPickupCityId(undefined); setRequestedDate(todayIso()); setItems([newItem()]);
+      invalidatePrice(); setShowExcelImport(false);
       Alert.alert('Pickup requested', 'The request was routed according to its waybill count. Small batches are offered to city-matched riders.');
     },
     onError: (error: any) => Alert.alert('Request failed', error?.response?.data?.error?.message ?? error?.message ?? 'Unable to create pickup request.'),
@@ -194,6 +190,7 @@ function CustomerPickupForm() {
     payment_type_id: item.payment_type_id ?? paymentOptions.data?.default_payment_type_id?.id,
   }));
   const calculatePrice = () => {
+    if (importBusy || priceMutation.isPending || createMutation.isPending) return;
     if (!selectedCompanyId || !pickupCityId) return Alert.alert('Price calculation', 'Select a pickup city first.');
     if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
     if (!isValidPickupDate(requestedDate)) return Alert.alert('Pickup date', 'Enter a valid pickup date in YYYY-MM-DD format. The date cannot be in the past.');
@@ -201,9 +198,11 @@ function CustomerPickupForm() {
     if (preparedItems.some((item) => item.service_cod && !codAllowed)) return Alert.alert('COD unavailable', 'COD requires the configured Sender payment and Postpaid payment type.');
     if (preparedItems.some((item) => item.service_cod && item.cod <= 0)) return Alert.alert('COD amount', 'Enter a COD amount greater than zero for every COD waybill.');
     if (preparedItems.some((item) => !item.receiver_city_id || !item.service_type_id || Number(item.weight) <= 0)) return Alert.alert('Price calculation', 'Select receiver city and service type, and enter a valid weight for every waybill.');
+    priceRequestRevision.current = formRevision.current;
     priceMutation.mutate({ company_id: selectedCompanyId, pickup_city_id: pickupCityId, requested_date: requestedDate, items: preparedItems });
   };
   const submit = async () => {
+    if (importBusy || createMutation.isPending) return;
     if (!selectedCompanyId || !pickupAddress || !contactName || !contactPhone || !pickupCityId) return Alert.alert('Missing information', 'Select the registered logistics company, pickup city, and complete the pickup contact fields.');
     if (!isValidPickupDate(requestedDate)) return Alert.alert('Pickup date', 'Enter a valid pickup date in YYYY-MM-DD format. The date cannot be in the past.');
     if (!paymentOptions.data?.default_payment_by_id?.id || !paymentOptions.data?.default_payment_type_id?.id) return Alert.alert('Payment configuration', 'The selected customer type has no valid default Payment By and Payment Type. Ask the operator to configure both values.');
@@ -262,7 +261,7 @@ function CustomerPickupForm() {
             <Text style={[styles.subtitle, { color: colors.muted }]}>Provider pricing is used for the request. Batches under 10 are offered to riders who can collect and deliver within their city; batches of 10 or more go to a provider or taxi.</Text>
             <Text style={[styles.label, { color: colors.muted }]}>LOGISTICS COMPANY</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} onPress={() => { setSelectedCompanyId(provider.id); setPickupCityId(undefined); setPricePreview(null); }} style={[styles.chip, { borderColor: provider.id === selectedCompanyId ? colors.primary : colors.border, backgroundColor: provider.id === selectedCompanyId ? colors.primary : colors.surface }]}><Text style={{ color: provider.id === selectedCompanyId ? '#fff' : colors.foreground, fontSize: 13, fontWeight: '600' }}>{provider.name}</Text></TouchableOpacity>)}
+              {(providers.data ?? []).map((provider) => <TouchableOpacity key={provider.id} disabled={importBusy || createMutation.isPending} onPress={() => { setSelectedCompanyId(provider.id); setPickupCityId(undefined); invalidatePrice(); }} style={[styles.chip, { borderColor: provider.id === selectedCompanyId ? colors.primary : colors.border, backgroundColor: provider.id === selectedCompanyId ? colors.primary : colors.surface }]}><Text style={{ color: provider.id === selectedCompanyId ? '#fff' : colors.foreground, fontSize: 13, fontWeight: '600' }}>{provider.name}</Text></TouchableOpacity>)}
             </ScrollView>
             <View style={[styles.lockedProvider, { borderColor: colors.primary, backgroundColor: colors.background }]}>
               <Text style={{ color: colors.foreground, fontWeight: '800' }}>{selectedProvider?.name ?? 'No active provider available'}</Text>
@@ -275,12 +274,15 @@ function CustomerPickupForm() {
               <Field label="Pickup Address *" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should we collect?" />
               <Field label="Contact Name *" value={contactName} onChangeText={setContactName} placeholder="Pickup contact" />
               <Field label="Contact Phone *" value={contactPhone} onChangeText={setContactPhone} placeholder="09..." keyboardType="phone-pad" />
-              <Field label="Requested Pickup Date * (YYYY-MM-DD)" value={requestedDate} onChangeText={setRequestedDate} placeholder={todayIso()} />
+              <Field label="Requested Pickup Date * (YYYY-MM-DD)" value={requestedDate} onChangeText={(value) => { invalidatePrice(); setRequestedDate(value); }} placeholder={todayIso()} />
               <Text style={[styles.dateHint, { color: colors.muted }]}>Choose today or a future pickup date.</Text>
-              <Dropdown label="Pickup City *" value={pickupCityId} options={cityOptions} onChange={setPickupCityId} placeholder={cities.isLoading ? 'Loading cities…' : 'Select pickup city'} disabled={!selectedCompanyId || cities.isLoading} />
+              <Dropdown label="Pickup City *" value={pickupCityId} options={cityOptions} onChange={(id) => { invalidatePrice(); setPickupCityId(id); }} placeholder={cities.isLoading ? 'Loading cities…' : 'Select pickup city'} disabled={!selectedCompanyId || cities.isLoading} />
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>WAYBILL ITEMS ({items.length})</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={showExcelImport ? 'Hide Excel import' : 'Import waybill items from Excel or CSV'} style={[styles.secondaryButton, { borderColor: colors.primary, opacity: selectedCompanyId ? 1 : 0.5 }]} disabled={!selectedCompanyId || importBusy || createMutation.isPending} onPress={() => setShowExcelImport((value) => !value)}><Text style={{ color: colors.primary, fontWeight: '700' }}>{showExcelImport ? 'Hide Excel import' : 'Import from Excel / CSV'}</Text></TouchableOpacity>
+              {!selectedCompanyId && <Text style={[styles.dateHint, { color: colors.muted }]}>Select a logistics provider to import pickup items.</Text>}
+              {showExcelImport && <ExcelImport importType="pickup_items" companyId={selectedCompanyId} existingItemCount={items.length} onItems={applyImportedItems} onBusyChange={setImportBusy} disabled={createMutation.isPending || priceMutation.isPending} />}
               {items.map((item, index) => <View key={index} style={[styles.itemCard, { borderColor: colors.border }]}>
-                <View style={styles.row}><Text style={[styles.itemTitle, { color: colors.foreground }]}>Waybill {index + 1}</Text>{items.length > 1 && <TouchableOpacity onPress={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Text style={{ color: '#DC2626' }}>Remove</Text></TouchableOpacity>}</View>
+                <View style={styles.row}><Text style={[styles.itemTitle, { color: colors.foreground }]}>Waybill {index + 1}</Text>{items.length > 1 && <TouchableOpacity onPress={() => { invalidatePrice(); setItems((current) => current.filter((_, itemIndex) => itemIndex !== index)); }}><Text style={{ color: '#DC2626' }}>Remove</Text></TouchableOpacity>}</View>
                 <ReceiverEditor companyId={selectedCompanyId} item={item} onChange={(patch) => updateItem(index, patch)} Field={Field} />
                 <Dropdown label="Receiver City *" value={item.receiver_city_id} options={cityOptions} onChange={(id) => updateItem(index, { receiver_city_id: id, receiver_township_id: undefined, receiver_state_id: undefined, receiver_country_id: undefined, receiver_ward_id: undefined })} placeholder={cities.isLoading ? 'Loading receiver cities…' : 'Select receiver city'} disabled={!selectedCompanyId || cities.isLoading} />
                 <Field label="Weight (kg) *" value={item.weight} onChangeText={(value) => updateItem(index, { weight: value })} placeholder="1" keyboardType="numeric" />
@@ -296,10 +298,10 @@ function CustomerPickupForm() {
                 <Text style={[styles.label, { color: colors.muted }]}>Service Type</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{serviceOptions.map((service) => <TouchableOpacity key={service.id} style={[styles.chip, { borderColor: item.service_type_id === service.id ? colors.primary : colors.border }, item.service_type_id === service.id && { backgroundColor: colors.primary }]} onPress={() => updateItem(index, { service_type_id: service.id })}><Text style={{ color: item.service_type_id === service.id ? '#fff' : colors.muted }}>{service.name}</Text></TouchableOpacity>)}</ScrollView>
               </View>)}
-              <TouchableOpacity style={[styles.addItem, { borderColor: colors.primary }]} onPress={() => setItems((current) => [...current, newItem()])}><Text style={{ color: colors.primary, fontWeight: '700' }}>+ Add another waybill</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.secondaryButton, { borderColor: colors.primary }]} onPress={calculatePrice} disabled={priceMutation.isPending}>{priceMutation.isPending ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary, fontWeight: '700' }}>Calculate Delivery Price</Text>}</TouchableOpacity>
+              <TouchableOpacity style={[styles.addItem, { borderColor: colors.primary }]} onPress={() => { invalidatePrice(); setItems((current) => [...current, newItem()]); }}><Text style={{ color: colors.primary, fontWeight: '700' }}>+ Add another waybill</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.secondaryButton, { borderColor: colors.primary }]} onPress={calculatePrice} disabled={priceMutation.isPending || importBusy || createMutation.isPending}>{priceMutation.isPending ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary, fontWeight: '700' }}>Calculate Delivery Price</Text>}</TouchableOpacity>
               {!!pricePreview && <View style={[styles.priceCard, { borderColor: colors.border, backgroundColor: colors.background }]}><Text style={{ color: colors.foreground, fontWeight: '800' }}>Estimated service charges: {formatMoney(pricePreview.total_service_charges)} {selectedProvider?.currency ?? 'MMK'}</Text>{pricePreview.items.map((preview, index) => <Text key={index} style={{ color: colors.muted, fontSize: 12 }}>Waybill {index + 1}: {formatMoney(preview.service_charges)} · {preview.duration_days} day(s){preview.arrival_date ? ` · Arrival ${preview.arrival_date}` : ''}</Text>)}</View>}
-              <TouchableOpacity style={[styles.submit, { backgroundColor: colors.primary }]} onPress={submit} disabled={createMutation.isPending}>{createMutation.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Request Pickup</Text>}</TouchableOpacity>
+              <TouchableOpacity style={[styles.submit, { backgroundColor: colors.primary }]} onPress={submit} disabled={createMutation.isPending || importBusy}>{createMutation.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Request Pickup</Text>}</TouchableOpacity>
             </View>
             <Text style={[styles.sectionTitle, { color: colors.muted }]}>MY PICKUP REQUESTS</Text>
           </View>

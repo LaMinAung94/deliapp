@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiLogin, apiGetMe, tokenStorage, resetApiClient } from '@/lib/api-client';
 import type { UserProfile, LoginRequest } from '@/shared/types';
+import { normalizeOdooRoot } from '@/lib/odoo-api-utils';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface AuthState {
   user: UserProfile | null;
@@ -18,6 +20,7 @@ interface AuthContextValue extends AuthState {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [state, setState] = useState<AuthState>({
     user: null,
     isAuthenticated: false,
@@ -31,9 +34,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const token = await tokenStorage.getAccessToken();
         const savedUrl = await tokenStorage.getBaseUrl();
         if (token && savedUrl) {
-          resetApiClient(`${savedUrl}/api/v1`);
+          const rootUrl = normalizeOdooRoot(savedUrl);
+          resetApiClient(rootUrl);
           const user = await apiGetMe();
-          setState({ user, isAuthenticated: true, isLoading: false, serverUrl: savedUrl });
+          setState({ user, isAuthenticated: true, isLoading: false, serverUrl: rootUrl });
         } else {
           setState((s) => ({ ...s, isLoading: false }));
         }
@@ -45,19 +49,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(async (serverUrl: string, credentials: LoginRequest) => {
-    const cleanUrl = serverUrl.replace(/\/+$/, '');
+    const cleanUrl = normalizeOdooRoot(serverUrl);
     const tokens = await apiLogin(cleanUrl, credentials);
     await tokenStorage.saveTokens(tokens.access_token, tokens.refresh_token);
     await tokenStorage.saveBaseUrl(cleanUrl);
-    resetApiClient(`${cleanUrl}/api/v1`);
+    resetApiClient(cleanUrl);
     const user = await apiGetMe();
+    await queryClient.cancelQueries();
+    queryClient.clear();
     setState({ user, isAuthenticated: true, isLoading: false, serverUrl: cleanUrl });
-  }, []);
+  }, [queryClient]);
 
   const logout = useCallback(async () => {
     await tokenStorage.clearTokens();
+    await queryClient.cancelQueries();
+    queryClient.clear();
     setState({ user: null, isAuthenticated: false, isLoading: false, serverUrl: '' });
-  }, []);
+  }, [queryClient]);
 
   const refreshUser = useCallback(async () => {
     try {

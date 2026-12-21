@@ -583,3 +583,33 @@ export interface AdminProduct extends MarketplaceProduct {
   active: boolean;
   description?: string;
 }
+
+// ─── Role-authorized Excel import (aok + REST gateway) ─────────────────────────
+export type ExcelImportType = 'staff_courier' | 'staff_backoffice' | 'provider_settings' | 'pickup_items';
+export interface ExcelImportCapabilities {
+  types: Array<{ key: ExcelImportType; label: string; mode: 'commit' | 'draft'; headers: string[] }>;
+  companies: Array<{ id: number; name: string }>;
+  limits: { max_file_bytes: number; max_rows: number };
+}
+export interface ExcelImportPayload {
+  import_type: ExcelImportType;
+  filename: string;
+  file_base64: string;
+  company_id?: number;
+  update_existing?: boolean;
+}
+export type PickupImportItem = NonNullable<PickupRequestCreatePayload['items']>[number];
+export interface ExcelImportResult {
+  import_type: ExcelImportType;
+  mode: 'commit' | 'draft';
+  row_count: number;
+  summary: string;
+  items?: PickupImportItem[];
+  result_message?: string;
+  counts?: Record<string, number>;
+}
+export interface ExcelImportTemplate {
+  filename: string;
+  mime_type: string;
+  file_base64: string;
+}

@@ -21,7 +21,7 @@ const selectedRole = roleConfig[buildRole as keyof typeof roleConfig] || roleCon
 const config: ExpoConfig = {
   name: selectedRole.name,
   slug: selectedRole.slug,
-  extra: { appRole: buildRole in roleConfig ? buildRole : "all", eas: { projectId: process.env.EXPO_PUBLIC_EXPO_PROJECT_ID || undefined } },
+  extra: { appRole: buildRole in roleConfig ? buildRole : "all", logoUrl: "./assets/images/aok-icon-customer.png", eas: { projectId: process.env.EXPO_PUBLIC_EXPO_PROJECT_ID || undefined } },
   version: "1.0.0",
   orientation: "portrait",
   icon: selectedRole.icon,
@@ -40,6 +40,10 @@ const config: ExpoConfig = {
   web: { bundler: "metro", output: "static", favicon: selectedRole.favicon },
   plugins: [
     "expo-router",
+    "expo-audio",
+    "expo-font",
+    "expo-video",
+    "expo-web-browser",
     ["expo-camera", { cameraPermission: "Allow $(PRODUCT_NAME) to scan logistics QR codes.", microphonePermission: false, recordAudioAndroid: false }],
     ["expo-image-picker", { photosPermission: "Allow $(PRODUCT_NAME) to attach profile and payment receipts.", cameraPermission: "Allow $(PRODUCT_NAME) to take photos of receipts." }],
     ["expo-notifications", { icon: selectedRole.icon, color: selectedRole.color, sounds: [selectedRole.sound] }],

@@ -1,8 +1,16 @@
 import { Platform } from 'react-native';
-import { BluetoothEscposPrinter, BluetoothManager } from 'react-native-bluetooth-escpos-printer';
 import type { Waybill } from '@/shared/types';
 
 export type BluetoothDevice = { name?: string; address: string };
+
+async function nativePrinter() {
+  if (Platform.OS !== 'android') throw new Error('Bluetooth thermal printing is currently supported on Android only.');
+  try {
+    return await import('react-native-bluetooth-escpos-printer');
+  } catch {
+    throw new Error('Bluetooth printing requires an Android development or release build with the printer module installed.');
+  }
+}
 
 function parseDevice(value: unknown): BluetoothDevice | null {
   if (!value) return null;
@@ -14,7 +22,7 @@ function parseDevice(value: unknown): BluetoothDevice | null {
 }
 
 export async function scanBluetoothPrinters(): Promise<BluetoothDevice[]> {
-  if (Platform.OS !== 'android') throw new Error('Bluetooth thermal printing is currently supported on Android only.');
+  const { BluetoothManager } = await nativePrinter();
   const raw = await BluetoothManager.scanDevices();
   const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const entries = [...(result?.paired || []), ...(result?.found || [])];
@@ -23,14 +31,14 @@ export async function scanBluetoothPrinters(): Promise<BluetoothDevice[]> {
 }
 
 export async function connectBluetoothPrinter(address: string) {
-  if (Platform.OS !== 'android') throw new Error('Bluetooth thermal printing is currently supported on Android only.');
+  const { BluetoothManager } = await nativePrinter();
   await BluetoothManager.connect(address);
 }
 
 function line(label: string, value?: string | number | null) { return `${label}: ${value == null || value === '' ? '-' : value}\n`; }
 
 export async function printWaybill(waybill: Waybill) {
-  if (Platform.OS !== 'android') throw new Error('Bluetooth thermal printing is currently supported on Android only.');
+  const { BluetoothEscposPrinter } = await nativePrinter();
   await BluetoothEscposPrinter.printerInit();
   await BluetoothEscposPrinter.printerAlign(BluetoothEscposPrinter.ALIGN.CENTER);
   await BluetoothEscposPrinter.setBlob(1);

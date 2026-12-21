@@ -1,6 +1,7 @@
 import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { normalizeOdooRoot, odooApiUrl, unwrapOdooResponse, extractApiErrorMessage } from './odoo-api-utils';
 import type {
   LoginRequest,
   TokenResponse,
@@ -98,21 +99,12 @@ export const tokenStorage = {
 // ─── API Client Factory ───────────────────────────────────────────────────────
 
 let _baseUrl = '';
-let _isRefreshing = false;
-let _refreshSubscribers: ((token: string) => void)[] = [];
-
-function onRefreshed(token: string) {
-  _refreshSubscribers.forEach((cb) => cb(token));
-  _refreshSubscribers = [];
-}
-
-function addRefreshSubscriber(cb: (token: string) => void) {
-  _refreshSubscribers.push(cb);
-}
 
 export function createApiClient(baseUrl: string): AxiosInstance {
+  const apiUrl = odooApiUrl(baseUrl);
+  let refreshPromise: Promise<string> | null = null;
   const client = axios.create({
-    baseURL: baseUrl,
+    baseURL: apiUrl,
     timeout: 30000,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -128,41 +120,29 @@ export function createApiClient(baseUrl: string): AxiosInstance {
   client.interceptors.response.use(
     (response) => response,
     async (error) => {
-      const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
-      if (error.response?.status === 401 && !originalRequest._retry) {
-        if (_isRefreshing) {
-          return new Promise((resolve) => {
-            addRefreshSubscriber((token) => {
-              if (originalRequest.headers) {
-                (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-              }
-              resolve(client(originalRequest));
-            });
-          });
-        }
+      const originalRequest = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined;
+      if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
         originalRequest._retry = true;
-        _isRefreshing = true;
+        const refreshTokenAtStart = await tokenStorage.getRefreshToken();
         try {
-          const refreshToken = await tokenStorage.getRefreshToken();
-          if (!refreshToken) throw new Error('No refresh token');
-          const savedUrl = await tokenStorage.getBaseUrl();
-          const refreshUrl = (savedUrl ?? '').replace(/\/api\/v1\/?$/, '');
-          const res = await axios.post<{ access_token: string; refresh_token: string }>(
-            `${refreshUrl}/auth/refresh`,
-            { refresh_token: refreshToken }
-          );
-          const { access_token, refresh_token } = res.data;
-          await tokenStorage.saveTokens(access_token, refresh_token);
-          onRefreshed(access_token);
-          if (originalRequest.headers) {
-            (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${access_token}`;
+          if (!refreshPromise) {
+            refreshPromise = (async () => {
+              const refreshToken = refreshTokenAtStart;
+              if (!refreshToken) throw new Error('Your session has expired. Please sign in again.');
+              const res = await axios.post(`${apiUrl}/auth/refresh`, { refresh_token: refreshToken }, { timeout: 30000 });
+              const tokens = unwrapOdooResponse<TokenResponse>(res.data);
+              if (!tokens.access_token || !tokens.refresh_token) throw new Error('Invalid refresh response.');
+              if (await tokenStorage.getRefreshToken() !== refreshToken) throw new Error('The signed-in account changed.');
+              await tokenStorage.saveTokens(tokens.access_token, tokens.refresh_token);
+              return tokens.access_token;
+            })().finally(() => { refreshPromise = null; });
           }
+          const accessToken = await refreshPromise;
+          originalRequest.headers = { ...originalRequest.headers, Authorization: `Bearer ${accessToken}` };
           return client(originalRequest);
         } catch {
-          await tokenStorage.clearTokens();
+          if (await tokenStorage.getRefreshToken() === refreshTokenAtStart) await tokenStorage.clearTokens();
           throw error;
-        } finally {
-          _isRefreshing = false;
         }
       }
       return Promise.reject(error);
@@ -177,44 +157,27 @@ let _client: AxiosInstance | null = null;
 export async function getApiClient(): Promise<AxiosInstance> {
   if (!_client) {
     const savedUrl = await tokenStorage.getBaseUrl();
-    _baseUrl = savedUrl ? `${savedUrl}/api/v1` : '';
+    if (!savedUrl) throw new Error('Sign in to your Odoo server first.');
+    _baseUrl = odooApiUrl(savedUrl);
     _client = createApiClient(_baseUrl);
   }
   return _client;
 }
 
 export function resetApiClient(apiBaseUrl: string) {
-  _baseUrl = apiBaseUrl;
+  _baseUrl = odooApiUrl(apiBaseUrl);
   _client = createApiClient(apiBaseUrl);
   return _client;
 }
 
 export function getApiErrorMessage(error: unknown, fallback = 'Unable to complete the request.'): string {
-  if (typeof error === 'string' && error.trim()) return error;
-  if (error instanceof Error && error.message.trim()) return error.message;
-  if (!error || typeof error !== 'object') return fallback;
-
-  const root = error as Record<string, unknown>;
-  const response = root.response as Record<string, unknown> | undefined;
-  const data = response?.data as Record<string, unknown> | undefined;
-  const candidates = [data?.error, data?.message, root.message, root.error, root.detail];
-  for (const candidate of candidates) {
-    if (typeof candidate === 'string' && candidate.trim()) return candidate;
-    if (candidate && typeof candidate === 'object') {
-      const nested = candidate as Record<string, unknown>;
-      for (const key of ['message', 'detail', 'error', 'name']) {
-        if (typeof nested[key] === 'string' && (nested[key] as string).trim()) return nested[key] as string;
-      }
-    }
-  }
-  return fallback;
+  return extractApiErrorMessage(error, fallback);
 }
 
 // ─── Auth API ─────────────────────────────────────────────────────────────────
 
 export async function apiLogin(serverUrl: string, payload: LoginRequest): Promise<TokenResponse> {
-  const cleanUrl = serverUrl.replace(/\/+$/, '');
-  const rootUrl = cleanUrl.endsWith('/api/v1') ? cleanUrl.slice(0, -7) : cleanUrl;
+  const rootUrl = normalizeOdooRoot(serverUrl);
   
   await tokenStorage.saveBaseUrl(rootUrl);
   
@@ -226,16 +189,15 @@ export async function apiLogin(serverUrl: string, payload: LoginRequest): Promis
   
   resetApiClient(rootUrl);
 
-  // 💡 404 ပြင်တုန်းက res.data လို့ပဲ ပြန်ခဲ့ရင် Odoo Response ရဲ့ wrapper object ကြီး ဖြစ်နေပါလိမ့်မယ်။
-  // Swagger ပုံအရ အစစ်အမှန် token တွေက res.data.data ထဲမှာ ရှိနေတာမို့ အောက်ပါအတိုင်း ပြင်ပေးပါ -
-  return res.data.data; 
+  const tokens = unwrapOdooResponse<TokenResponse>(res.data);
+  if (!tokens.access_token || !tokens.refresh_token) throw new Error('Odoo returned an invalid login response.');
+  return tokens;
 }
 
 export async function apiGetMe(): Promise<UserProfile> {
   const client = await getApiClient();
   const res = await client.get<{ success: boolean; data: UserProfile } | UserProfile>('/auth/me');
-  const d = res.data as { success?: boolean; data?: UserProfile };
-  return d.data ?? (res.data as unknown as UserProfile);
+  return unwrapOdooResponse<UserProfile>(res.data);
 }
 
 // ─── Provider API ──────────────────────────────────────────────────────────────
@@ -670,3 +632,25 @@ export async function apiArchiveAdminProduct(id: number): Promise<{ id: number; 
 export async function apiListAdminMarketplaceAccess(state = 'pending'): Promise<MarketplaceAccess[]> { const c = await getApiClient(); const r = await c.get<{ success: boolean; data: MarketplaceAccess[] }>('/marketplace/admin/access', { params: { state } }); return r.data.data; }
 export async function apiApproveAdminMarketplaceAccess(id: number): Promise<MarketplaceAccess> { const c = await getApiClient(); const r = await c.post<{ success: boolean; data: MarketplaceAccess }>(`/marketplace/admin/access/${id}/approve`); return r.data.data; }
 export async function apiRejectAdminMarketplaceAccess(id: number): Promise<MarketplaceAccess> { const c = await getApiClient(); const r = await c.post<{ success: boolean; data: MarketplaceAccess }>(`/marketplace/admin/access/${id}/reject`); return r.data.data; }
+
+// ─── Server-authorized Excel imports ──────────────────────────────────────────
+export async function apiGetImportCapabilities(): Promise<import('@/shared/types').ExcelImportCapabilities> {
+  const client = await getApiClient();
+  const response = await client.get('/imports/capabilities');
+  return unwrapOdooResponse(response.data);
+}
+export async function apiGetImportTemplate(type: import('@/shared/types').ExcelImportType): Promise<import('@/shared/types').ExcelImportTemplate> {
+  const client = await getApiClient();
+  const response = await client.get(`/imports/template/${encodeURIComponent(type)}`);
+  return unwrapOdooResponse(response.data);
+}
+export async function apiPreviewImport(payload: import('@/shared/types').ExcelImportPayload): Promise<import('@/shared/types').ExcelImportResult> {
+  const client = await getApiClient();
+  const response = await client.post('/imports/preview', payload);
+  return unwrapOdooResponse(response.data);
+}
+export async function apiExecuteImport(payload: import('@/shared/types').ExcelImportPayload): Promise<import('@/shared/types').ExcelImportResult> {
+  const client = await getApiClient();
+  const response = await client.post('/imports/execute', payload);
+  return unwrapOdooResponse(response.data);
+}

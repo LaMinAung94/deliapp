@@ -8,9 +8,13 @@ import {
   StyleSheet,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { ScreenContainer } from '@/components/screen-container';
 import { useAuthContext } from '@/lib/auth-context';
 import { useColors } from '@/hooks/use-colors';
+import { apiGetImportCapabilities } from '@/lib/api-client';
+import { userCanUseBuild, userHasRole } from '@/lib/app-role';
 
 interface InfoRowProps {
   label: string;
@@ -31,6 +35,18 @@ function InfoRow({ label, value, colors, last }: InfoRowProps) {
 export default function ProfileScreen() {
   const { user, serverUrl, logout } = useAuthContext();
   const colors = useColors();
+  const router = useRouter();
+  const canCheckImports = !!user && userCanUseBuild(user) && (
+    userHasRole(user, 'admin') || userHasRole(user, 'provider') || userHasRole(user, 'customer') || userHasRole(user, 'public_buyer')
+  );
+  const imports = useQuery({
+    queryKey: ['excel-import-capabilities', user?.id, serverUrl, user?.role],
+    queryFn: apiGetImportCapabilities,
+    enabled: canCheckImports,
+    retry: false,
+  });
+  const hasCommitImport = imports.data?.types.some((entry) => entry.mode === 'commit');
+  const hasPickupImport = imports.data?.types.some((entry) => entry.key === 'pickup_items' && entry.mode === 'draft');
 
   const handleLogout = () => {
     Alert.alert(
@@ -86,6 +102,13 @@ export default function ProfileScreen() {
             <InfoRow label="Server URL" value={serverUrl || '—'} colors={colors} last />
           </View>
         </View>
+
+        {canCheckImports && (hasCommitImport || hasPickupImport) && <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>IMPORT</Text>
+          {hasCommitImport && <TouchableOpacity accessibilityRole="button" style={[styles.providerButton, { backgroundColor: colors.primary }]} onPress={() => router.push('/excel-import' as never)}><Text style={styles.providerButtonText}>Excel Import & Templates</Text></TouchableOpacity>}
+          {hasPickupImport && <TouchableOpacity accessibilityRole="button" style={[styles.providerButton, { backgroundColor: colors.primary, marginTop: hasCommitImport ? 10 : 0 }]} onPress={() => router.push('/(tabs)/pickup' as never)}><Text style={styles.providerButtonText}>Import Pickup Items</Text></TouchableOpacity>}
+          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 8 }}>Use the server template and review the validated preview. Pickup imports stay editable until you request pickup.</Text>
+        </View>}
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.muted }]}>APP</Text>
