@@ -22,6 +22,13 @@ export default function OAuthCallback() {
   useEffect(() => {
     const handleCallback = async () => {
       console.log("[OAuth] Callback handler triggered");
+      console.log("[OAuth] Params received:", {
+        code: params.code,
+        state: params.state,
+        error: params.error,
+        sessionToken: params.sessionToken ? "present" : "missing",
+        user: params.user ? "present" : "missing",
+      });
       try {
         // Check for sessionToken in params first (web OAuth callback from server redirect)
         if (params.sessionToken) {
@@ -46,9 +53,9 @@ export default function OAuthCallback() {
                 lastSignedIn: new Date(userData.lastSignedIn || Date.now()),
               };
               await Auth.setUserInfo(userInfo);
-              console.log("[OAuth] User info stored");
-            } catch {
-              console.error("[OAuth] Failed to parse user data");
+              console.log("[OAuth] User info stored:", userInfo);
+            } catch (err) {
+              console.error("[OAuth] Failed to parse user data:", err);
             }
           }
 
@@ -72,16 +79,14 @@ export default function OAuthCallback() {
           if (params.state) urlParams.set("state", params.state);
           if (params.error) urlParams.set("error", params.error);
           url = `?${urlParams.toString()}`;
-          console.log("[OAuth] Constructed callback URL from params");
+          console.log("[OAuth] Constructed URL from params:", url);
         } else {
           console.log("[OAuth] No params found, checking Linking.getInitialURL()...");
           // Fallback: try to get from Linking
           const initialUrl = await Linking.getInitialURL();
+          console.log("[OAuth] Linking.getInitialURL():", initialUrl);
           if (initialUrl) {
-            console.log("[OAuth] Initial callback URL present");
             url = initialUrl;
-          } else {
-            console.log("[OAuth] Initial callback URL missing");
           }
         }
 
@@ -89,7 +94,7 @@ export default function OAuthCallback() {
         const error =
           params.error || (url ? new URL(url, "http://dummy").searchParams.get("error") : null);
         if (error) {
-          console.error("[OAuth] Error parameter found");
+          console.error("[OAuth] Error parameter found:", error);
           setStatus("error");
           setErrorMessage(error || "OAuth error occurred");
           return;
@@ -106,16 +111,20 @@ export default function OAuthCallback() {
           code = params.code;
           state = params.state;
         } else if (url) {
-          console.log("[OAuth] Parsing code and state from callback URL");
+          console.log("[OAuth] Parsing code and state from URL:", url);
           // Parse from URL
           try {
             const urlObj = new URL(url);
             code = urlObj.searchParams.get("code");
             state = urlObj.searchParams.get("state");
             sessionToken = urlObj.searchParams.get("sessionToken");
-            console.log("[OAuth] Parsed callback URL");
-          } catch {
-            console.log("[OAuth] Failed to parse as full URL, trying regex");
+            console.log("[OAuth] Extracted from URL:", {
+              code: code?.substring(0, 20) + "...",
+              state: state?.substring(0, 20) + "...",
+              sessionToken: sessionToken ? "present" : "missing",
+            });
+          } catch (e) {
+            console.log("[OAuth] Failed to parse as full URL, trying regex:", e);
             // Try parsing as relative URL with query params
             const match = url.match(/[?&](code|state|sessionToken)=([^&]+)/g);
             if (match) {
@@ -125,10 +134,20 @@ export default function OAuthCallback() {
                 if (key === "state") state = decodeURIComponent(value);
                 if (key === "sessionToken") sessionToken = decodeURIComponent(value);
               });
-              console.log("[OAuth] Parsed callback query");
+              console.log("[OAuth] Extracted from regex:", {
+                code: code?.substring(0, 20) + "...",
+                state: state?.substring(0, 20) + "...",
+                sessionToken: sessionToken ? "present" : "missing",
+              });
             }
           }
         }
+
+        console.log("[OAuth] Final extracted values:", {
+          hasCode: !!code,
+          hasState: !!state,
+          hasSessionToken: !!sessionToken,
+        });
 
         // If we have sessionToken directly from URL, use it
         if (sessionToken) {
@@ -147,16 +166,25 @@ export default function OAuthCallback() {
 
         // Otherwise, exchange code for session token
         if (!code || !state) {
-          console.error("[OAuth] Missing code or state parameter");
+          console.error("[OAuth] Missing code or state parameter", {
+            hasCode: !!code,
+            hasState: !!state,
+          });
           setStatus("error");
           setErrorMessage("Missing code or state parameter");
           return;
         }
 
         // Exchange code for session token
-        console.log("[OAuth] Exchanging code for session token...");
+        console.log("[OAuth] Exchanging code for session token...", {
+          code: code.substring(0, 20) + "...",
+          state: state.substring(0, 20) + "...",
+        });
         const result = await Api.exchangeOAuthCode(code, state);
-        console.log("[OAuth] Exchange completed");
+        console.log("[OAuth] Exchange result:", {
+          hasSessionToken: !!result.sessionToken,
+          hasUser: !!result.user,
+        });
 
         if (result.sessionToken) {
           console.log("[OAuth] Session token received, storing...");
@@ -166,7 +194,7 @@ export default function OAuthCallback() {
 
           // Store user info if available
           if (result.user) {
-            console.log("[OAuth] User data received");
+            console.log("[OAuth] User data received:", result.user);
             const userInfo: Auth.User = {
               id: result.user.id,
               openId: result.user.openId,
@@ -176,7 +204,7 @@ export default function OAuthCallback() {
               lastSignedIn: new Date(result.user.lastSignedIn || Date.now()),
             };
             await Auth.setUserInfo(userInfo);
-            console.log("[OAuth] User info stored");
+            console.log("[OAuth] User info stored:", userInfo);
           } else {
             console.log("[OAuth] No user data in result");
           }
@@ -190,12 +218,12 @@ export default function OAuthCallback() {
             router.replace("/(tabs)");
           }, 1000);
         } else {
-          console.error("[OAuth] No session token in result");
+          console.error("[OAuth] No session token in result:", result);
           setStatus("error");
           setErrorMessage("No session token received");
         }
       } catch (error) {
-        console.error("[OAuth] Callback error");
+        console.error("[OAuth] Callback error:", error);
         setStatus("error");
         setErrorMessage(
           error instanceof Error ? error.message : "Failed to complete authentication",

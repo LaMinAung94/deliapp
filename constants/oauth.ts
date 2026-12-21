@@ -1,22 +1,19 @@
 import * as Linking from "expo-linking";
-import Constants from "expo-constants";
 import * as ReactNative from "react-native";
 
 // Extract scheme from bundle ID (last segment timestamp, prefixed with "manus")
 // e.g., "space.manus.my.app.t20240115103045" -> "manus20240115103045"
-const bundleId = "space.manus.royaldeli.t070257991813365";
+const bundleId = "com.app.royaldeliveryapp";
 const timestamp = bundleId.split(".").pop()?.replace(/^t/, "") ?? "";
 const schemeFromBundleId = `manus${timestamp}`;
 
-const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
-
 const env = {
-  portal: extra.oauthPortalUrl ?? process.env.EXPO_PUBLIC_OAUTH_PORTAL_URL ?? "",
-  server: extra.oauthServerUrl ?? process.env.EXPO_PUBLIC_OAUTH_SERVER_URL ?? "",
-  appId: extra.appId ?? process.env.EXPO_PUBLIC_APP_ID ?? "",
+  portal: process.env.EXPO_PUBLIC_OAUTH_PORTAL_URL ?? "",
+  server: process.env.EXPO_PUBLIC_OAUTH_SERVER_URL ?? "",
+  appId: process.env.EXPO_PUBLIC_APP_ID ?? "",
   ownerId: process.env.EXPO_PUBLIC_OWNER_OPEN_ID ?? "",
   ownerName: process.env.EXPO_PUBLIC_OWNER_NAME ?? "",
-  apiBaseUrl: extra.apiBaseUrl ?? process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
+  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
   deepLinkScheme: schemeFromBundleId,
 };
 
@@ -82,9 +79,6 @@ export const getRedirectUri = () => {
 };
 
 export const getLoginUrl = () => {
-  if (!OAUTH_PORTAL_URL || !APP_ID) {
-    throw new Error("Manus login configuration is unavailable");
-  }
   const redirectUri = getRedirectUri();
   const state = encodeState(redirectUri);
 
@@ -127,8 +121,8 @@ export async function startOAuthLogin(): Promise<string | null> {
 
   try {
     await Linking.openURL(loginUrl);
-  } catch {
-    console.error("[OAuth] Failed to open login URL");
+  } catch (error) {
+    console.error("[OAuth] Failed to open login URL:", error);
     // 可考虑抛出错误让调用方处理
   }
 

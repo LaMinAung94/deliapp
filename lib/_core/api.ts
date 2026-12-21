@@ -19,13 +19,17 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
   //   Cookie is set on backend domain via POST /api/auth/session after receiving token via postMessage
   if (Platform.OS !== "web") {
     const sessionToken = await Auth.getSessionToken();
-    console.log("[API] Native request prepared");
+    console.log("[API] apiCall:", {
+      endpoint,
+      hasToken: !!sessionToken,
+      method: options.method || "GET",
+    });
     if (sessionToken) {
       headers["Authorization"] = `Bearer ${sessionToken}`;
       console.log("[API] Authorization header added");
     }
   } else {
-    console.log("[API] Web request prepared");
+    console.log("[API] apiCall:", { endpoint, platform: "web", method: options.method || "GET" });
   }
 
   const baseUrl = getApiBaseUrl();
@@ -33,6 +37,8 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
   const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const url = baseUrl ? `${cleanBaseUrl}${cleanEndpoint}` : endpoint;
+  console.log("[API] Full URL:", url);
+
   try {
     console.log("[API] Making request...");
     const response = await fetch(url, {
@@ -41,10 +47,19 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
       credentials: "include",
     });
 
-    console.log("[API] Response received");
+    console.log("[API] Response status:", response.status, response.statusText);
+    const responseHeaders = Object.fromEntries(response.headers.entries());
+    console.log("[API] Response headers:", responseHeaders);
+
+    // Check if Set-Cookie header is present (cookies are automatically handled in React Native)
+    const setCookie = response.headers.get("Set-Cookie");
+    if (setCookie) {
+      console.log("[API] Set-Cookie header received:", setCookie);
+    }
+
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("[API] Error response received");
+      console.error("[API] Error response:", errorText);
       let errorMessage = errorText;
       try {
         const errorJson = JSON.parse(errorText);
@@ -66,7 +81,7 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
     console.log("[API] Text response received");
     return (text ? JSON.parse(text) : {}) as T;
   } catch (error) {
-    console.error("[API] Request failed");
+    console.error("[API] Request failed:", error);
     if (error instanceof Error) {
       throw error;
     }
@@ -84,12 +99,16 @@ export async function exchangeOAuthCode(
   // Use GET with query params
   const params = new URLSearchParams({ code, state });
   const endpoint = `/api/oauth/mobile?${params.toString()}`;
-  console.log("[API] Calling OAuth mobile endpoint");
+  console.log("[API] Calling OAuth mobile endpoint:", endpoint);
   const result = await apiCall<{ app_session_id: string; user: any }>(endpoint);
 
   // Convert app_session_id to sessionToken for compatibility
   const sessionToken = result.app_session_id;
-  console.log("[API] OAuth exchange completed");
+  console.log("[API] OAuth exchange result:", {
+    hasSessionToken: !!sessionToken,
+    hasUser: !!result.user,
+    sessionToken: sessionToken ? `${sessionToken.substring(0, 50)}...` : null,
+  });
 
   return {
     sessionToken,
@@ -116,8 +135,8 @@ export async function getMe(): Promise<{
   try {
     const result = await apiCall<{ user: any }>("/api/auth/me");
     return result.user || null;
-  } catch {
-    console.error("[API] getMe failed");
+  } catch (error) {
+    console.error("[API] getMe failed:", error);
     return null;
   }
 }
@@ -140,14 +159,14 @@ export async function establishSession(token: string): Promise<boolean> {
     });
 
     if (!response.ok) {
-      console.error("[API] establishSession failed");
+      console.error("[API] establishSession failed:", response.status);
       return false;
     }
 
     console.log("[API] establishSession: cookie set successfully");
     return true;
-  } catch {
-    console.error("[API] establishSession error");
+  } catch (error) {
+    console.error("[API] establishSession error:", error);
     return false;
   }
 }

@@ -11,11 +11,9 @@
  * // Frontend component
  * const transcribeMutation = trpc.voice.transcribe.useMutation({
  *   onSuccess: (data) => {
- *     console.log({ // Non-sensitive completion metrics
- *       characters: data.text.length,
- *       segments: data.segments.length,
- *       languageDetected: Boolean(data.language),
- *     });
+ *     console.log(data.text); // Full transcription
+ *     console.log(data.language); // Detected language
+ *     console.log(data.segments); // Timestamped segments
  *   }
  * });
  *

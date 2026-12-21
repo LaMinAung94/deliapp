@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appRouter } from "../server/routers";
+import { COOKIE_NAME } from "../shared/const";
 import type { TrpcContext } from "../server/_core/context";
-import { getSessionCookieName } from "../server/_core/cookies";
 
 type CookieCall = {
   name: string;
@@ -51,7 +51,7 @@ describe.skip("auth.logout", () => {
 
     expect(result).toEqual({ success: true });
     expect(clearedCookies).toHaveLength(1);
-    expect(clearedCookies[0]?.name).toBe(getSessionCookieName(ctx.req));
+    expect(clearedCookies[0]?.name).toBe(COOKIE_NAME);
     expect(clearedCookies[0]?.options).toMatchObject({
       maxAge: -1,
       secure: true,

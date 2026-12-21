@@ -11,11 +11,12 @@
 import { Platform } from "react-native";
 import type { Metrics } from "react-native-safe-area-context";
 
-// Debug lifecycle logging intentionally never includes caller-provided values.
+// Debug logging with timestamps
 const DEBUG = true;
-const log = (_msg: string) => {
+const log = (msg: string) => {
   if (!DEBUG) return;
-  console.log("[ManusRuntime] lifecycle event");
+  const ts = new Date().toISOString();
+  console.log(`[ManusRuntime ${ts}] ${msg}`);
 };
 
 type MessageType = "appDevServerReady";

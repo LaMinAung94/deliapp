@@ -1,10 +1,7 @@
-import { ONE_YEAR_MS } from "../../shared/const.js";
+import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const.js";
 import type { Express, Request, Response } from "express";
 import { getUserByOpenId, upsertUser } from "../db";
-import {
-  getSessionCookieName,
-  getSessionCookieOptions,
-} from "./cookies";
+import { getSessionCookieOptions } from "./cookies";
 import { sdk } from "./sdk";
 
 function getQueryParam(req: Request, key: string): string | undefined {
@@ -84,20 +81,17 @@ export function registerOAuthRoutes(app: Express) {
       });
 
       const cookieOptions = getSessionCookieOptions(req);
-      res.cookie(getSessionCookieName(req), sessionToken, {
-        ...cookieOptions,
-        maxAge: ONE_YEAR_MS,
-      });
+      res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
-      // Redirect to the paired Expo web origin. The session cookie remains host-only on
-      // the API origin and is sent back by credentialed API requests.
+      // Redirect to the frontend URL (Expo web on port 8081)
+      // Cookie is set with parent domain so it works across both 3000 and 8081 subdomains
       const frontendUrl =
         process.env.EXPO_WEB_PREVIEW_URL ||
         process.env.EXPO_PACKAGER_PROXY_URL ||
         "http://localhost:8081";
       res.redirect(302, frontendUrl);
-    } catch {
-      console.error("[OAuth] Callback failed");
+    } catch (error) {
+      console.error("[OAuth] Callback failed", error);
       res.status(500).json({ error: "OAuth callback failed" });
     }
   });
@@ -122,27 +116,21 @@ export function registerOAuthRoutes(app: Express) {
       });
 
       const cookieOptions = getSessionCookieOptions(req);
-      res.cookie(getSessionCookieName(req), sessionToken, {
-        ...cookieOptions,
-        maxAge: ONE_YEAR_MS,
-      });
+      res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
       res.json({
         app_session_id: sessionToken,
         user: buildUserResponse(user),
       });
-    } catch {
-      console.error("[OAuth] Mobile exchange failed");
+    } catch (error) {
+      console.error("[OAuth] Mobile exchange failed", error);
       res.status(500).json({ error: "OAuth mobile exchange failed" });
     }
   });
 
   app.post("/api/auth/logout", (req: Request, res: Response) => {
     const cookieOptions = getSessionCookieOptions(req);
-    res.clearCookie(getSessionCookieName(req), {
-      ...cookieOptions,
-      maxAge: -1,
-    });
+    res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
     res.json({ success: true });
   });
 
@@ -151,8 +139,8 @@ export function registerOAuthRoutes(app: Express) {
     try {
       const user = await sdk.authenticateRequest(req);
       res.json({ user: buildUserResponse(user) });
-    } catch {
-      console.error("[Auth] /api/auth/me failed");
+    } catch (error) {
+      console.error("[Auth] /api/auth/me failed:", error);
       res.status(401).json({ error: "Not authenticated", user: null });
     }
   });
@@ -175,14 +163,11 @@ export function registerOAuthRoutes(app: Express) {
 
       // Set cookie for this domain (3000-xxx)
       const cookieOptions = getSessionCookieOptions(req);
-      res.cookie(getSessionCookieName(req), token, {
-        ...cookieOptions,
-        maxAge: ONE_YEAR_MS,
-      });
+      res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
       res.json({ success: true, user: buildUserResponse(user) });
-    } catch {
-      console.error("[Auth] /api/auth/session failed");
+    } catch (error) {
+      console.error("[Auth] /api/auth/session failed:", error);
       res.status(401).json({ error: "Invalid token" });
     }
   });

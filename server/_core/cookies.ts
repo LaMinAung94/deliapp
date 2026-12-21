@@ -1,9 +1,12 @@
-import { parse as parseCookieHeader } from "cookie";
-import type { CookieOptions, Request, RequestHandler } from "express";
-import {
-  LEGACY_COOKIE_NAME,
-  SESSION_COOKIE_SUFFIX,
-} from "../../shared/const.js";
+import type { CookieOptions, Request } from "express";
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+function isIpAddress(host: string) {
+  // Basic IPv4 check and IPv6 presence detection.
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
+  return host.includes(":");
+}
 
 function isSecureRequest(req: Request) {
   if (req.protocol === "https") return true;
@@ -16,64 +19,42 @@ function isSecureRequest(req: Request) {
   return protoList.some((proto) => proto.trim().toLowerCase() === "https");
 }
 
+/**
+ * Extract parent domain for cookie sharing across subdomains.
+ * e.g., "3000-xxx.manuspre.computer" -> ".manuspre.computer"
+ * This allows cookies set by 3000-xxx to be read by 8081-xxx
+ */
+function getParentDomain(hostname: string): string | undefined {
+  // Don't set domain for localhost or IP addresses
+  if (LOCAL_HOSTS.has(hostname) || isIpAddress(hostname)) {
+    return undefined;
+  }
+
+  // Split hostname into parts
+  const parts = hostname.split(".");
+
+  // Need at least 3 parts for a subdomain (e.g., "3000-xxx.manuspre.computer")
+  // For "manuspre.computer", we can't set a parent domain
+  if (parts.length < 3) {
+    return undefined;
+  }
+
+  // Return parent domain with leading dot (e.g., ".manuspre.computer")
+  // This allows cookie to be shared across all subdomains
+  return "." + parts.slice(-2).join(".");
+}
+
 export function getSessionCookieOptions(
   req: Request,
-): Pick<CookieOptions, "httpOnly" | "path" | "sameSite" | "secure"> {
-  const secure = isSecureRequest(req);
-  return {
-    httpOnly: true,
-    path: "/",
-    sameSite: secure ? "none" : "lax",
-    secure,
-  };
-}
-
-function configuredApiHostname(): string | null {
-  const packager = process.env.EXPO_PACKAGER_PROXY_URL;
-  if (!packager) return null;
-  try {
-    const url = new URL(packager);
-    const hostname = url.hostname.replace(/^8081-/, "3000-");
-    return hostname === url.hostname ? null : hostname;
-  } catch {
-    return null;
-  }
-}
-
-function legacyParentDomain(hostname: string): string | null {
-  const normalized = hostname.toLowerCase();
-  if (normalized !== configuredApiHostname()?.toLowerCase()) return null;
-  if (!/^3000-[a-z0-9-]+(?:\.[a-z0-9-]+){2,}$/.test(normalized)) return null;
-  return `.${normalized.split(".").slice(-2).join(".")}`;
-}
-
-export function getSessionCookieName(req: Request): string {
-  return isSecureRequest(req)
-    ? `__Host-manus_session_${SESSION_COOKIE_SUFFIX}`
-    : `manus_local_session_${SESSION_COOKIE_SUFFIX}`;
-}
-
-export function getLegacySessionCookieOptions(
-  req: Request,
 ): Pick<CookieOptions, "domain" | "httpOnly" | "path" | "sameSite" | "secure"> {
-  const secure = isSecureRequest(req);
+  const hostname = req.hostname;
+  const domain = getParentDomain(hostname);
+
   return {
-    domain: legacyParentDomain(req.hostname) ?? undefined,
+    domain,
     httpOnly: true,
     path: "/",
-    sameSite: secure ? "none" : "lax",
-    secure,
+    sameSite: "none",
+    secure: isSecureRequest(req),
   };
-}
-
-export function clearLegacySessionCookie(): RequestHandler {
-  return (req, res, next) => {
-    res.clearCookie(LEGACY_COOKIE_NAME, getLegacySessionCookieOptions(req));
-    next();
-  };
-}
-
-export function currentSessionCookie(req: Request): string | undefined {
-  if (!req.headers.cookie) return undefined;
-  return parseCookieHeader(req.headers.cookie)[getSessionCookieName(req)];
 }

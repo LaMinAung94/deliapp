@@ -298,12 +298,16 @@ const fetchWithBackoff = async (url: string, init: FetchInit): Promise<Response>
       } catch {
         // Body already settled; nothing to clean up.
       }
-      console.warn("LLM request retry scheduled after HTTP failure");
+      console.warn(
+        `LLM request retry ${attempt + 1}/${RETRY_MAX_RETRIES} after status ${response.status}`,
+      );
       await sleep(computeBackoffDelay(attempt, retryAfterMs));
     } catch (error) {
       lastError = error;
       if (attempt === RETRY_MAX_RETRIES) throw error;
-      console.warn("LLM request retry scheduled after network failure");
+      console.warn(
+        `LLM request retry ${attempt + 1}/${RETRY_MAX_RETRIES} after network error`,
+      );
       await sleep(computeBackoffDelay(attempt));
     }
   }
