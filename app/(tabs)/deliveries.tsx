@@ -151,7 +151,7 @@ export default function DeliveriesScreen() {
           ListFooterComponent={
             isFetching && page > 1 ? (
               <ActivityIndicator color={colors.primary} style={styles.footerLoader} />
-            ) : null
+            ) : undefined
           }
         />
       )}

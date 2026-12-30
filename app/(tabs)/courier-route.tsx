@@ -35,7 +35,7 @@ export default function CourierRouteScreen() {
         data={stops}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{ padding: 16, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.primary} />}
         ListHeaderComponent={(
           <View style={{ gap: 8, marginBottom: 8 }}>
             <Text style={{ color: colors.foreground, fontSize: 26, fontWeight: '800' }}>Today’s Pickup Route</Text>

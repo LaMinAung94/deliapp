@@ -16,7 +16,7 @@ export function ProviderDashboard() {
   const currency = account.currency || 'MMK';
   return (
     <ScreenContainer>
-      <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} tintColor={colors.primary} />}>
+      <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.primary} />}>
         <View style={{ backgroundColor: colors.primary, padding: 20, paddingBottom: 26, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
           <KingOfExpressBrand width={150} compact />
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 12 }}>{company.name}</Text>

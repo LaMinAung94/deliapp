@@ -27,7 +27,7 @@ export default function ProviderStaffScreen() {
     if (!name.trim() || !login.trim() || password.length < 8) { Alert.alert('Required', 'Enter name, login, and a password of at least 8 characters.'); return; }
     createMutation.mutate({ name: name.trim(), login: login.trim(), password, role });
   };
-  return <ScreenContainer><ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} />} contentContainerStyle={styles.content}>
+  return <ScreenContainer><ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => { void refetch(); }} />} contentContainerStyle={styles.content}>
     <Text style={[styles.title, { color: colors.foreground }]}>Provider Workforce</Text>
     <Text style={[styles.muted, { color: colors.muted }]}>Add couriers and backoffice staff. They belong to this provider and operate under the main company.</Text>
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

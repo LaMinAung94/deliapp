@@ -141,7 +141,7 @@ export default function ScannerScreen() {
     <View style={styles.container}>
       {isCameraActive && (
         <CameraView
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           facing="back"
           barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'ean13', 'ean8'] }}
           onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
